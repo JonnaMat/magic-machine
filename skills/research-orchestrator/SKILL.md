@@ -302,7 +302,8 @@ A surprising number is a suspicion, not a finding.
 
 Follow `skills/experiment/SKILL.md` for transient vs repeatable. While unattended the extra rules are:
 
-- At most two attempts per spec. A third failure is a parked decision, not a third attempt.
+- At most two attempts per spec. A third failure is a parked decision, not a third attempt. An
+  attempt the executor launched after fixing the machinery does not count; review its diff.
 - Never relax a budget, change a parameter, or try "one more variant" to rescue a stretch.
 - A pipeline that runs but yields no extractable metric is a redesign, not a bug to fix while nobody
   is watching.
