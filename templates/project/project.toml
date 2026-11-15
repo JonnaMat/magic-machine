@@ -1,0 +1,24 @@
+schema = 1
+name = "my-project"
+
+# What we are trying to be true, and how we would know.
+# This is the outcome, not the plan: no method names.
+objective = """
+One or two sentences. What artifact, at what quality, at what cost, on what hardware.
+"""
+
+# What the orchestrator must never decide alone for this project. Global gates always apply.
+gates = []
+
+# Facts that constrain designs. Keep short; detail belongs in findings.md.
+constraints = [
+  "e.g. must run on Thor at 60 W, batch 1, fp16 baseline unchanged",
+]
+
+[metric]
+name = "latency_ms.p50"         # exactly a key printed by an experiment's `metrics:`
+better = "lower"                # lower | higher
+target = 18.0                   # the number that ends the project
+# baseline = 21.3              # uncomment once measured; absent = must measure first
+# baseline_run = "EXP-001"
+# abandon_if = 45.0            # the number that kills the direction
