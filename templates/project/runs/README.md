@@ -1,6 +1,6 @@
 # runs/
 
-One directory per attempt, written by the executor and never edited afterwards:
+One directory per attempt, written by `scripts/run.py` and never edited afterwards:
 
 ```
 2026-11-16T03-12-EXP-007-a01/

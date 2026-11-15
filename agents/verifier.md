@@ -19,8 +19,8 @@ The run directory, the metric name, the claimed value, and the baseline it is co
 2. **Recompute.** Re-derive the metric from the artifact with your own code. Median, not mean,
    unless the spec says otherwise. Report both if they differ materially.
 3. **Provenance.** Right host, right commit (and clean tree), right precision, right TRT / driver /
-   DRIVE OS version as recorded for the baseline. A number from a different engine or a different
-   device is not a result.
+   DRIVE OS version as recorded for the baseline: `resource` in `provenance.json` must equal
+   the baseline run's. A number from a different engine or a different device is not a result.
 4. **Consistency.** Does `metrics.json` match the artifact? Does `status.json` say `done` only after
    the artifact was written? Do the stage logs show the command in the spec, unchanged?
 5. **Baseline.** Was the baseline measured on the same resource, method and versions? If not, say so
