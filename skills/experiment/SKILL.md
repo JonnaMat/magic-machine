@@ -172,8 +172,11 @@ with the run id. Update the hypothesis status.
 
 - Transient (OOM flake, node failure, ssh drop, device reboot): retry once, new run directory
   (`-a02`), same spec.
-- Repeatable (wrong command, missing dependency, bad config): **do not retry**. Report the failing
-  line and the last 30 log lines to the orchestrator; the spec or the environment needs a change.
+- Repeatable, the machinery is broken (the runner, `hooks.py`, a script the spec calls, a missing
+  dependency or path): the executor fixes it, reports the diff and launches the next attempt; two
+  fixes at most.
+- Repeatable, the spec is wrong (a command, a config, a parameter): **do not retry**. Report the
+  failing line and the last 30 log lines to the orchestrator; the spec needs a change.
 - Timeout: killed at `timeout` → `state: failed`, exit 124, no metrics. Report it as such.
 - Never quietly relax a limit, change a parameter, or run "just one more" variant. That is a new
   experiment and the orchestrator's decision.
