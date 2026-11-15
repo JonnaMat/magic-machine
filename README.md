@@ -23,7 +23,7 @@ No framework, no daemon, no database. The state is Markdown, YAML, TSV and a run
 ```bash
 git clone <this repo> ~/src/research-orchestrator
 cd ~/src/research-orchestrator
-chmod +x scripts/*.sh
+chmod +x scripts/*
 mkdir -p ~/.claude/skills ~/.claude/agents
 
 for s in research-orchestrator experiment setup; do
@@ -40,8 +40,8 @@ Then, in an agent session on the machine that will host the work:
 Read skills/setup/SKILL.md and set this machine up.
 ```
 
-That interview writes `~/.config/research-orchestrator/env.toml` and proves the loop with a smoke
-test. Nothing else is installed.
+That interview writes `env.toml` and `hooks.py` under `~/.config/research-orchestrator/` and proves
+the loop with a smoke test. Nothing else is installed.
 
 ## First project
 
@@ -63,19 +63,8 @@ skills/
   setup/                   environment interview -> env.toml + smoke test
 agents/                    executor, verifier, watcher (model chosen per role in env.toml)
 templates/project/         the only thing you copy: `cp -r templates/project ~/research/<name>`
-scripts/                   status.sh (fleet table), provenance.sh (provenance.json)
+scripts/                   run.py (detached runner), status.sh (fleet table, --wait), provenance.sh
 adapters/                  reference cards: known-good command lines per tool
-config/env.example.toml    the environment schema
+config/                    env.example.toml (the schema), hooks.example.py (machine-specific steps)
 docs/                      decisions.md: why, and what was rejected
 ```
-
-## What this deliberately does not do
-
-- It does not have a scheduler. Claims are `mkdir`; a busy resource reports its holder.
-- It does not have a runner library. The experiment spec is the runner's input and the executor is
-  an agent. If a step must be byte-identical every time, put it in a script referenced by the spec.
-- It does not model training runs differently from benchmarks. A run is a directory with numbers,
-  provenance and (optionally) a kiseki record.
-- It does not use MLflow.
-- It does not have an interactive mode and an unattended mode. There is one: it runs, and you
-  interrupt it (D14).
