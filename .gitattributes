@@ -1,0 +1,4 @@
+# The target machines are Linux. Keep line endings LF even when edited on Windows.
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
