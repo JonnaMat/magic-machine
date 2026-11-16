@@ -28,6 +28,8 @@
 #   - The job id is kept in $WORK/NAME.jobid: rerunning the stage (an a02 after the runner was
 #     killed, or a resumable stage) waits on a job that is still pending or running instead of
 #     submitting a second one.
+#   - A poll the cluster does not answer (ssh down, controller busy) is asked again: only squeue
+#     answering that the job left the queue ends the wait.
 #   - The batch script runs under `bash -l` (the login PATH), logs the node and GPUs, then COMMAND.
 #   - Terminating the stage (spec timeout, runner killed) cancels the job.
 #   - State and exit code come from sacct, or from scontrol when the accounting database is
@@ -67,10 +69,26 @@ JOBNAME=ro-$RESOURCE-$NAME
 STATE=$WORK/$NAME.jobid
 mkdir -p "$OUT"
 
-alive() { [[ -n $(ssh_ "squeue -h -j $1 -o %T" 2> /dev/null) ]]; }
+# Print the job's squeue state, nothing once it left the queue; fail when there was no answer.
+print_queue_state() {
+  local state
+  if state=$(ssh_ "squeue -h -j $1 -o %T" 2> "$OUT/squeue.err"); then
+    echo "$state"
+  else
+    grep -q "Invalid job id" "$OUT/squeue.err" # a finished job the controller has dropped
+  fi
+}
 
-if [[ -f $STATE ]] && alive "$(< "$STATE")"; then
+JOB=
+if [[ -f $STATE ]]; then
   JOB=$(< "$STATE")
+  state=$(print_queue_state "$JOB") || {
+    echo "slurm_job.sh: no answer about job $JOB, not submitting again: $(< "$OUT/squeue.err")" >&2
+    exit 1
+  }
+  [[ -n $state ]] || JOB=
+fi
+if [[ -n $JOB ]]; then
   echo "slurm_job.sh: resuming wait on job $JOB"
 else
   {
@@ -107,7 +125,15 @@ else
 fi
 trap 'ssh_ scancel "$JOB"; echo "slurm_job.sh: cancelled $JOB" >&2' TERM INT
 
-while alive "$JOB"; do sleep 60 & wait $!; done
+while true; do
+  if state=$(print_queue_state "$JOB"); then
+    [[ -n $state ]] || break
+  else
+    echo "slurm_job.sh: no answer about job $JOB, asking again: $(< "$OUT/squeue.err")" >&2
+  fi
+  sleep 60 &
+  wait $!
+done
 trap - TERM INT
 
 rsync -a "$HOST:$JOBS/$JOBNAME-$JOB.log" "$OUT/slurm.log" 2> /dev/null || true
