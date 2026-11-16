@@ -21,9 +21,10 @@ run in front of you — where a host keeps its data, a version that does not mat
 costs, a worry that proved wrong — write it down without being asked: in `~/research/facts.md`
 if it holds for every project, in `facts` in `project.toml` if only for this one. One line, dated
 with `date +%F`, with how you know. A path worth pointing at again goes in the same place (in a
-project: `[references]`). When a fact stops being true, replace the line; do not let two
-disagree. `prefer` is the human's and stays theirs, and so is `env.toml`: read it, never write
-it. A change it needs goes to the human as the line to add.
+project: `[references]`). When a fact has changed or proves wrong, replace the line, or delete
+it when nothing true is left to say; do not let two disagree. `prefer` is the human's and stays
+theirs, and so is `env.toml`: read it, never write it. A change it needs goes to the human as the
+line to add.
 
 ## Read first
 
