@@ -182,11 +182,15 @@ rm -rf "$parent"
 
 ```bash
 WORK=$ROOT/work/$EXP
-kiseki ingest --tool trt-bench --keep "$WORK/artifacts"     # or --tool ptv3-inference-benchmarks
+kiseki ingest --tool trt-bench --keep --tag <project> --tag "$EXP" "$WORK/artifacts"
+#                ^ or --tool ptv3-inference-benchmarks
+kiseki ls tag="$EXP"                  # one row per id
 ```
 
-   The experiment id is not written into kiseki; `status.json` and `results.tsv` carry the
-   kiseki id, which is the link between the two records.
+   `--tag` needs kiseki with JonnaMat/kiseki#13. An installed kiseki without it: ingest without
+   `--tag`, then tag each printed id through the running server, which stores the same tags
+   (`tags.json`, kept on re-extract):
+   `curl -s -X POST -H 'Content-Type: application/json' -d '["<project>","'"$EXP"'"]' http://127.0.0.1:8750/api/runs/<id>/tags`.
 
 7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
 
