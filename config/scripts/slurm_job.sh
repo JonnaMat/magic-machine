@@ -49,7 +49,11 @@ shift 5
 
 read_env() {  # print ssh host (empty: local), partition, jobs_dir, then one sbatch flag per line
   python3 - "$RESOURCE" <<'PY'
-import os, sys, tomllib
+import os, sys
+try:
+    import tomllib
+except ImportError:  # python < 3.11
+    import tomli as tomllib
 env = tomllib.load(open(os.path.expanduser(
     os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml"), "rb"))
 res = env["resources"][sys.argv[1]]
@@ -62,6 +66,7 @@ for flag in res.get("sbatch", []):
 PY
 }
 mapfile -t cfg < <(read_env)
+((${#cfg[@]} >= 3)) || { echo "slurm_job.sh: cannot read resources.$RESOURCE from env.toml" >&2; exit 2; }
 HOST=${cfg[0]} PARTITION=${cfg[1]} JOBS=${cfg[2]}
 EXTRA=("${cfg[@]:3}")
 if [[ -n $HOST ]]; then
