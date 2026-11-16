@@ -46,7 +46,8 @@ python3 -c 'import yaml'               # scripts/run.py needs PyYAML
   runtime, firmware). Try the usual sources and keep the command that answers: one becomes
   `list_resource_users`, the other `probe_resource`.
 - **Scheduler.** If a host answers `sinfo`: partitions, time limits, GPU types, and the partition
-  the user's own job scripts name.
+  the user's own job scripts name. Those scripts also show how a job is submitted, queried,
+  cancelled and read back.
 - **Tools.** The git checkouts under the source directory (remote, branch, commit). In each, the
   README, the entry scripts and the outputs of earlier runs give the commands and artifact paths
   the adapters need.
@@ -81,6 +82,9 @@ On a first run, copy `config/hooks.example.py` next to it as `hooks.py` and impl
 functions from the commands that answered in step 1, one case per resource in `env.toml`; an
 unknown resource raises. `scripts/run.py` calls both before every launch and refuses to start
 while one still raises `NotImplementedError`.
+
+For a host with a scheduler, copy `config/scripts/job.example.sh` to `scripts/job.sh` and implement
+its four functions the same way, from the commands of the user's own job scripts.
 
 Propose the permissions the unattended session needs — the repo's scripts, ssh to the hosts in
 `env.toml`, the tool repos, writes under the projects root — and a deny for `git push` and for

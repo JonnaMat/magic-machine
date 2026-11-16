@@ -91,7 +91,9 @@ Rules:
   the runner records it every `every` (`progress.jsonl`, and `progress` in `status.json`). An
   `abandon_if` rule that matches, from its `from` point on, ends the run as `abandoned`. Write
   the rule before the run: it is `expect` for a run not worth finishing. A stage that submits
-  to a scheduler cancels its job when it is terminated.
+  to a scheduler cancels its job when it is terminated: run its command through
+  `scripts/job.sh NAME "$RUN/job" [options] -- <command>`, which setup fills in for the machine's
+  scheduler; the options are the ones that machine's `submit_job` takes.
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
   that tests nothing in particular is a way of avoiding a decision.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
