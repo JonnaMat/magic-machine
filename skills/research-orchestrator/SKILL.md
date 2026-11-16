@@ -39,7 +39,7 @@ Load **at most one screen per project**. Never read one project's history to dec
 ## The record
 
 ```
-project.toml      objective, primary metric, baseline, target
+project.toml      objective, metrics with baseline and target, guards
 results.tsv       date  experiment  resource  metric  baseline  delta  verdict  status  kiseki  note
 findings.md       labelled entries: FACT / OBSERVATION / INTERPRETATION / HYPOTHESIS
 ideas.md          everything worth trying: open, taken up (with the hypothesis id), dropped
@@ -57,9 +57,10 @@ rewrite a row; correct the record with a new row and a note.
    project (objective, hypothesis, priority) before acting. An idea goes into `ideas.md` first,
    yours included; it becomes a hypothesis when it is next in line.
 2. **Formalize.** Metric, baseline, target, budget, and the condition for abandoning the direction.
-   Missing pieces: ask, or state the assumption in `project.toml`. Several numbers to reach or
-   protect: one `[metric]` to rank by, every other one a `[[guard]]` with its threshold, each
-   with its own measured baseline.
+   Missing pieces: ask, or state the assumption in `project.toml`. Several numbers to improve:
+   one `[[metric]]` each, the first ranks experiments, and the project is done when every target
+   is reached. A limit that is not being pushed is a `[[guard]]`. Each has its own measured
+   baseline.
 3. **Hypothesize.** One falsifiable statement per file: metric, relation, threshold, and what would
    refute it. Refuted hypotheses stay; they are the record of what not to retry. Every experiment
    names the hypothesis it tests; every hypothesis has a status and the runs that tested it.
@@ -161,6 +162,8 @@ answers. One watcher for the fleet, never one per experiment.
 - Open the artifact. `status.json` says `done` only if it was written after the artifact existed.
 - Report the comparison to `expect`: supported / refuted / inconclusive, with the number, from
   `checks` in `status.json`.
+- With several metrics, keep a result that improves the first without making another one worse
+  than the best kept result, beyond run-to-run spread.
 - A result is kept only while every `[[guard]]` of the project holds, measured in this run or
   in a linked one. A change that leaves the outputs identical may cover an accuracy guard with
   a run that compares the outputs against the baseline's instead of a full evaluation.
