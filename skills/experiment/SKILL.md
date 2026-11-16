@@ -42,15 +42,19 @@ smoke: |
 stages:
   - name: build
     run: |
-      cd ~/src/trt-bench && ./build.sh --config ptv3 --precision int4_awq --out "$WORK/artifacts/build"
-    artifacts: ["$WORK/artifacts/build/build.log"]
+      cd ~/src/trt-bench && ./build.sh --config ptv3 --precision int4_awq \
+        --out "$WORK/artifacts/$EXP-$ATTEMPT/build"
+    artifacts: ["$WORK/artifacts/$EXP-$ATTEMPT/build/build.log"]
   - name: bench
     run: |
+      out=$WORK/artifacts/$EXP-$ATTEMPT/build
       cd ~/src/trt-bench && ./bench.sh --config ptv3 --level opt \
-        --engine "$WORK"/artifacts/build/*.engine --out "$WORK/artifacts/build/bench"
-    artifacts: ["$WORK/artifacts/build/bench/bench.log", "$WORK/artifacts/build/bench/*.times.json"]
+        --engine "$out"/*.engine --out "$out/bench"
+    artifacts:
+      - "$WORK/artifacts/$EXP-$ATTEMPT/build/bench/bench.log"
+      - "$WORK/artifacts/$EXP-$ATTEMPT/build/bench/*.times.json"
     metrics: |
-      cd "$WORK/artifacts/build/bench" && python3 - <<'PY'
+      cd "$WORK/artifacts/$EXP-$ATTEMPT/build/bench" && python3 - <<'PY'
       import json, glob, statistics
       rows = json.load(open(sorted(glob.glob("*.times.json"))[-1]))
       print(json.dumps({"gpu_compute_ms.p50": statistics.median(r["computeMs"] for r in rows)}))
@@ -75,7 +79,8 @@ Rules:
   use dots: `latency_ms.p50`, `map`, `peak_vram_gb`.
 - **`artifacts` are globs**, relative to the run directory or under `$WORK`, that must resolve to
   at least one file after the stage, or the stage failed. The run directory holds small files
-  only: a tool's own output tree goes to `$WORK/artifacts/` (step 6 hands it to kiseki), and
+  only: a tool's own output tree goes to `$WORK/artifacts/$EXP-$ATTEMPT/` (step 6 hands it to
+  kiseki; one tree per attempt, because a retry must not read an earlier attempt's output), and
   engines, checkpoints and datasets stay where they are, referenced by path and hash in the note.
 - **`expect` is required for anything called an experiment.** Relation is one of `< <= > >= == !=`.
   A run without it (baseline, canary, diagnostic) cannot produce a verdict.
@@ -177,22 +182,23 @@ rm -rf "$parent"
    through its own output tree instead: kiseki does not look inside a directory that has a
    `kiseki.json`, so the run directory would be read as a generic run, without the grouping,
    charts and host facts the extractor gives. The stage leaves the tool's tree in
-   `$WORK/artifacts/`, engines included, not in the run directory, and its `metrics` read from
-   there. Step 6 adds the experiment to each run of the tree and pushes it: kiseki holds the
-   copy, skips the engines and names each build by its engine's hash. Write the first id it
-   prints into `status.json` as `kiseki`; the others share its build and its `$EXP` tag.
+   `$WORK/artifacts/$EXP-$ATTEMPT/`, engines included, not in the run directory, and its
+   `metrics` read from there. Step 6 adds the experiment to each run of this attempt's tree and
+   pushes it: kiseki holds the copy, skips the engines and names each build by its engine's
+   hash. Write the first id it prints into `status.json` as `kiseki`; the others share its
+   build and its `$EXP` tag.
 
 ```bash
-WORK=$ROOT/work/$EXP
+tree=$ROOT/work/$EXP/artifacts/$EXP-${RUN##*-}     # $WORK/artifacts/$EXP-$ATTEMPT
 # configs.txt marks a trt-bench build directory
-find "$WORK/artifacts" -name configs.txt -printf '%h\n' | while read -r build; do
+find "$tree" -name configs.txt -printf '%h\n' | while read -r build; do
 cat > "$build/kiseki.json" <<EOF
 {"schema": 1, "params": {"experiment": "$EXP", "project": "<project>"},
  "tags": ["<project>", "$EXP"],
  "notes": "see $RUN"}
 EOF
 done
-kiseki push "$WORK/artifacts"      # to the inbox as <EXP>_<branch>_<model>_<build time>
+kiseki push "$tree"                # to the inbox as <EXP>-<attempt>_<branch>_<model>_<build time>
 kiseki ingest                      # prints one <tool>/<stamp> per bench
 ```
 
