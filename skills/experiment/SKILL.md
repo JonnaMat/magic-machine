@@ -42,16 +42,17 @@ smoke: |
 stages:
   - name: build
     run: |
-      cd ~/src/trt-bench && ./build.sh --config ptv3 --precision int4_awq --out "$RUN/build"
-    artifacts: ["build/build.log"]
+      cd ~/src/trt-bench && ./build.sh --config ptv3 --precision int4_awq --out "$WORK/artifacts/build"
+    artifacts: ["$WORK/artifacts/build/build.log"]
   - name: bench
     run: |
-      cd ~/src/trt-bench && ./bench.sh --config ptv3 --level opt --engine "$RUN"/build/*.engine --out "$RUN/bench"
-    artifacts: ["bench/bench.log", "bench/*.times.json"]
+      cd ~/src/trt-bench && ./bench.sh --config ptv3 --level opt \
+        --engine "$WORK"/artifacts/build/*.engine --out "$WORK/artifacts/build/bench"
+    artifacts: ["$WORK/artifacts/build/bench/bench.log", "$WORK/artifacts/build/bench/*.times.json"]
     metrics: |
-      python3 - <<'PY'
+      cd "$WORK/artifacts/build/bench" && python3 - <<'PY'
       import json, glob, statistics
-      rows = json.load(open(sorted(glob.glob("bench/*.times.json"))[-1]))
+      rows = json.load(open(sorted(glob.glob("*.times.json"))[-1]))
       print(json.dumps({"gpu_compute_ms.p50": statistics.median(r["computeMs"] for r in rows)}))
       PY
 ```
@@ -72,9 +73,10 @@ Rules:
 - **`metrics` prints one JSON object of scalar numbers.** It runs after the stage succeeds, with the
   run directory as its working directory, so it can read what the stage left under `$RUN`. Keys
   use dots: `latency_ms.p50`, `map`, `peak_vram_gb`.
-- **`artifacts` are globs** that must resolve to at least one file after the stage, or the stage
-  failed. Small files only: engines, checkpoints and datasets stay where they are and are referenced
-  by path and hash in the note.
+- **`artifacts` are globs**, relative to the run directory or under `$WORK`, that must resolve to
+  at least one file after the stage, or the stage failed. The run directory holds small files
+  only: a tool's own output tree goes to `$WORK/artifacts/` (step 6 hands it to kiseki), and
+  engines, checkpoints and datasets stay where they are, referenced by path and hash in the note.
 - **`expect` is required for anything called an experiment.** Relation is one of `< <= > >= == !=`.
   A run without it (baseline, canary, diagnostic) cannot produce a verdict.
 - **`guards` are what a result must also meet**: another operating point that must not get
@@ -155,7 +157,7 @@ Once the run is `done`:
 RUN=<the directory run.py printed>
 ROOT=$(dirname "$(dirname "$RUN")")
 EXP=EXP-001
-tool=trt-bench                     # from the adapter/tool that produced the run
+tool=autoware-ml                   # from the adapter/tool that produced the run
 name="$(basename "$ROOT")_${EXP}_$(basename "$RUN" | cut -c1-16)"
 parent="$(mktemp -d)"; stage="$parent/$name"; mkdir -p "$stage"
 cp -R "$RUN"/. "$stage"/           # run dir is small by construction
@@ -169,6 +171,29 @@ cat > "$stage/kiseki.json" <<EOF
 EOF
 kiseki ingest "$parent" --keep     # prints <tool>/<stamp>
 rm -rf "$parent"
+```
+
+   A tool kiseki has an extractor for (`trt-bench`, `ptv3-inference-benchmarks`) is ingested
+   through its own output tree instead: kiseki does not look inside a directory that has a
+   `kiseki.json`, so the run directory would be read as a generic run, without the grouping,
+   charts and host facts the extractor gives. The stage leaves the tool's tree in
+   `$WORK/artifacts/`, engines included, not in the run directory, and its `metrics` read from
+   there. Step 6 adds the experiment to each run of the tree and pushes it: kiseki holds the
+   copy, skips the engines and names each build by its engine's hash. Write the first id it
+   prints into `status.json` as `kiseki`; the others share its build and its `$EXP` tag.
+
+```bash
+WORK=$ROOT/work/$EXP
+# configs.txt marks a trt-bench build directory
+find "$WORK/artifacts" -name configs.txt -printf '%h\n' | while read -r build; do
+cat > "$build/kiseki.json" <<EOF
+{"schema": 1, "params": {"experiment": "$EXP", "project": "<project>"},
+ "tags": ["<project>", "$EXP"],
+ "notes": "see $RUN"}
+EOF
+done
+kiseki push "$WORK/artifacts"      # to the inbox as <EXP>_<branch>_<model>_<build time>
+kiseki ingest                      # prints one <tool>/<stamp> per bench
 ```
 
 7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
