@@ -13,9 +13,8 @@ everything machine-specific lives in one config file. Never write secrets into i
 Group the questions; do not dump one giant form. Stop as soon as the config is valid.
 
 1. **This host.** Which machine runs the orchestrator (the always-on one), where is this repo
-   checked out, and where do projects live? Does another machine attach over ssh? How is the
-   orchestrator session started and kept alive there, how does the human get back into it, and
-   under which permission mode does it run while nobody is there to approve a command?
+   checked out, and where do projects live? Does another machine attach over ssh? Under which
+   permission mode does the session run while nobody is there to approve a command?
 2. **Compute.** For each target: ssh alias, OS, GPU(s), whether it is exclusive (can someone else
    use it while you benchmark?), and how work starts (`ssh`, `sbatch`, container). For each one
    also two read-only commands: one that lists what else is using it right now, and one that
@@ -93,8 +92,8 @@ Smoke test, cheapest first — stop at the first failure:
    using `skills/experiment/SKILL.md`, including metrics extraction and kiseki ingest. Run it in
    the session as it will run unattended: no permission prompt may appear, and a
    `scripts/status.sh --wait` started in the background must call the session back at the end.
-6. End the session and start it again the way `env.toml: session` says. It must find the
-   protocol and that run without being told.
+6. End the session and start a new one in the projects root. It must find the protocol and that
+   run without being told.
 
 Only after (6) is the environment proved. Anything less is a guess.
 

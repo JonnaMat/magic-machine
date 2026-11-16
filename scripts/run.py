@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run one experiment spec, detached: claim, provenance, stages, metrics, status.json, release.
 
-    run.py <project>/experiments/<EXP>.yaml [attempt]
+    run.py <project>/experiments/<EXP>.yaml [attempt] [--smoke]
 
 Prints the run directory and returns at once; the run continues without the caller.
 Exit 3: the resource is claimed or in use. Exit 4: the run directory exists.
@@ -31,6 +31,8 @@ from typing import Any
 import yaml
 
 SCRIPTS = Path(__file__).resolve().parent
+ENV = Path(os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml")
+HOOKS = ENV.expanduser().with_name("hooks.py")
 SMOKE_TIMEOUT = "5m"
 
 
@@ -41,10 +43,7 @@ def make_timestamp() -> str:
 
 def load_hooks() -> ModuleType:
     """Import hooks.py from the directory that holds env.toml."""
-    env_path = Path(os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml")
-    module_spec = importlib.util.spec_from_file_location(
-        "hooks", env_path.expanduser().with_name("hooks.py")
-    )
+    module_spec = importlib.util.spec_from_file_location("hooks", HOOKS)
     assert module_spec and module_spec.loader
     hooks = importlib.util.module_from_spec(module_spec)
     module_spec.loader.exec_module(hooks)
@@ -58,6 +57,7 @@ class Run:
     spec: dict[str, Any]
     attempt: str
     directory: Path
+    smoke: bool
     environment: dict[str, str] = dataclasses.field(init=False)
     status: dict[str, Any] = dataclasses.field(init=False)
 
@@ -152,7 +152,7 @@ class Run:
         provenance["resource"] = versions
         provenance_path.write_text(json.dumps(provenance, indent=2) + "\n")
 
-        if self.spec.get("smoke"):
+        if self.smoke:
             self.write_status(stage="smoke")
             print("== smoke", flush=True)
             code = self.run_command(self.spec["smoke"], SMOKE_TIMEOUT)
@@ -211,6 +211,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("spec", type=Path, help="<project>/experiments/<EXP>.yaml")
     parser.add_argument("attempt", nargs="?", default="a01")
+    parser.add_argument("--smoke", action="store_true", help="run the spec's smoke first")
     args = parser.parse_args()
 
     spec_path = args.spec.expanduser().resolve()
@@ -218,7 +219,9 @@ def main() -> int:
     resource = spec["resource"]
     stamp = datetime.datetime.now().strftime("%Y-%m-%dT%H-%M")
     directory = spec_path.parent.parent / "runs" / f"{stamp}-{spec['id']}-{args.attempt}"
-    run = Run(spec, args.attempt, directory)
+    if args.smoke and not spec.get("smoke"):
+        parser.error("--smoke: the spec has no smoke command")
+    run = Run(spec, args.attempt, directory, args.smoke)
     hooks = load_hooks()
 
     projects = Path(os.environ.get("RO_PROJECTS") or "~/research").expanduser()
@@ -241,6 +244,9 @@ def main() -> int:
         versions = hooks.probe_resource(resource)
         directory.parent.mkdir(exist_ok=True)
         directory.mkdir()
+        (directory / "runner").mkdir()
+        for source in (Path(__file__), HOOKS, spec_path):
+            shutil.copy2(source, directory / "runner")
         run.write_status()
         claimed = True
     except FileExistsError:

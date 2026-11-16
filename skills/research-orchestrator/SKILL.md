@@ -176,8 +176,9 @@ anything on the main branch; another person's jobs or shared infrastructure; del
 experiment, finding or decision references.
 
 **Never, unless the human types it in this session:** `git push`, or a commit on a repository's
-default branch. Code experiments commit on a branch `ro/<project>` in a worktree of the tool's
-repo; the human reviews and pushes.
+default branch. Code experiments commit in a worktree of the tool's repo, on a branch named as
+that repo names its own: `exp/<topic>` for an experiment, `feat/<topic>` or `fix/<topic>` for a
+change meant to stay. The human reviews and pushes.
 
 When blocked, **park it** and keep working:
 

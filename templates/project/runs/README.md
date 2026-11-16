@@ -8,6 +8,7 @@ One directory per attempt, written by `scripts/run.py` and never edited afterwar
   log                stdout/stderr, appended stage by stage
   metrics.json       the object the spec's `metrics` command printed
   provenance.json    commit, dirty state, file hashes, versions, GPU
+  runner/            run.py, hooks.py and the spec as they were at launch
   <artifacts>        whatever the stages wrote
 ```
 
