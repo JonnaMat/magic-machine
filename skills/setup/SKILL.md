@@ -8,6 +8,18 @@ description: Find out the environment by command, ask the user only what cannot 
 Find out first, ask what is left, write the files, verify. The skills contain no hostnames and no
 paths; everything machine-specific lives in one config file. Never write secrets into it.
 
+## When setup has run before
+
+If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a fresh start:
+
+- Read the existing files first. They are the starting point: probe again, and ask only where a
+  probe contradicts them or something is new.
+- Change them in place and show the diff before you write. Never copy an example over an existing
+  file, and never replace an implemented `hooks.py`.
+- Keep what the human told an earlier run (`invalid_run` entries, caps, `facts`) until they take it
+  back. An entry you cannot trace to the human is a question to them, not a deletion.
+- Create no new project, and repeat the smoke test only for a resource or tool that changed.
+
 ## 1. Find out by command, then ask the rest
 
 A question is the last resort. Ask only what no command on this machine can answer, say what you
@@ -52,7 +64,7 @@ what is left:
 
 ## 2. Write the config
 
-Target: `~/.config/research-orchestrator/env.toml` (honour `$RO_ENV` if set). Copy
+Target: `~/.config/research-orchestrator/env.toml` (honour `$RO_ENV` if set). On a first run, copy
 `config/env.example.toml` and delete everything that is not true for this machine — the file is the
 schema, so there is no example here to drift from it.
 
@@ -60,10 +72,10 @@ Keep it short. If a value is unknown, leave it at its `-1` / empty default and l
 question — do not invent a plausible value that will be trusted later. `invalid_run` holds the
 example's general entries and what the human named for their targets; add none of your own.
 
-Copy `config/hooks.example.py` next to it as `hooks.py` and implement its two functions from the
-commands that answered in step 1, one case per resource in `env.toml`; an unknown resource raises.
-`scripts/run.py` calls both before every launch and refuses to start while one still raises
-`NotImplementedError`.
+On a first run, copy `config/hooks.example.py` next to it as `hooks.py` and implement its two
+functions from the commands that answered in step 1, one case per resource in `env.toml`; an
+unknown resource raises. `scripts/run.py` calls both before every launch and refuses to start
+while one still raises `NotImplementedError`.
 
 Propose the permissions the unattended session needs — the repo's scripts, ssh to the hosts in
 `env.toml`, the tool repos, writes under the projects root — and a deny for `git push`. Write
@@ -129,5 +141,4 @@ where the next session finds the command it is allowed to put in a spec.
   `CLAUDE.md` with the one line `@<repo>/skills/research-orchestrator/SKILL.md`) and start the session there, so a restarted
   session re-enters the protocol without the human.
 - Report: what was configured, what was verified, what is still unknown, and the exact next step.
-- Re-run this skill whenever a host, tool or path changes. It is idempotent: update, do not
-  duplicate.
+- Re-run this skill whenever a host, tool or path changes; "When setup has run before" says how.
