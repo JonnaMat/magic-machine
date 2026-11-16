@@ -92,7 +92,7 @@ if os.path.isdir(root):
                 meta = tomllib.load(fh) if tomllib else {}
         except (OSError, ValueError):
             meta = {}
-        metric = meta.get("metric") or {}
+        metric = (meta.get("metric") or [{}])[0]
         declared = meta.get("name") or name
         projects.append({
             "name": declared,
@@ -158,6 +158,7 @@ totals = {
     "running": sum(1 for r in runs if r["state"] == "running"),
     "done": sum(1 for r in runs if r["state"] == "done"),
     "failed": sum(1 for r in runs if r["state"] == "failed"),
+    "abandoned": sum(1 for r in runs if r["state"] == "abandoned"),
     "stalled": sum(1 for r in runs if r["stalled"]),
     "claims": len(claims),
 }
@@ -214,6 +215,7 @@ else:
     print("claims: none")
 
 print("")
-print("running=%d done=%d failed=%d stalled=%d claims=%d" % (
-    totals["running"], totals["done"], totals["failed"], totals["stalled"], totals["claims"]))
+print("running=%d done=%d failed=%d abandoned=%d stalled=%d claims=%d" % (
+    totals["running"], totals["done"], totals["failed"], totals["abandoned"], totals["stalled"],
+    totals["claims"]))
 PY

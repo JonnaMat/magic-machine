@@ -22,10 +22,19 @@ kind: benchmark                 # benchmark | training | export | analysis | sys
 resource: thor-1                # a name from env.toml
 parents: [EXP-000]              # optional lineage
 expect: {metric: gpu_compute_ms.p50, relation: "<=", value: 18.0}
+guards:                         # must also hold; usually the project's [[guard]] entries
+  - {metric: gpu_compute_ms_min.p50, relation: "<=", value: 2.3}
 provenance: {repos: [~/src/trt-bench]}   # git state recorded in provenance.json
 
 # Optional kill switch for a hung command, not a budget.
 # timeout: 45m
+
+# For a stage measured in hours: what to watch while it runs, and the reading that ends it.
+# progress:
+#   every: 10m
+#   run: python3 ~/src/<tool>/tools/last_eval.py "$WORK/train.log"   # {"step": 5000, "miou": 0.3}
+#   abandon_if:
+#     - {metric: miou, relation: "<", value: 0.35, from: {metric: step, value: 5000}}
 
 # The same pipeline at its smallest size; `run.py --smoke` runs it first, 5-minute limit.
 smoke: |
@@ -48,7 +57,8 @@ stages:
 ```
 
 The command lines above are shaped like the real ones; the real ones come from `adapters/<tool>.md`.
-A stage may reference only `$RUN`, `$EXP`, `$RESOURCE`, `$ATTEMPT` — the runner exports those.
+A stage may reference only `$RUN`, `$EXP`, `$RESOURCE`, `$ATTEMPT` and `$WORK` — the runner
+exports those.
 
 Rules:
 
@@ -67,6 +77,19 @@ Rules:
   by path and hash in the note.
 - **`expect` is required for anything called an experiment.** Relation is one of `< <= > >= == !=`.
   A run without it (baseline, canary, diagnostic) cannot produce a verdict.
+- **`guards` are what a result must also meet**: another operating point that must not get
+  worse, an accuracy floor. Same shape as `expect`, literal numbers taken from the baseline
+  run. The runner writes each comparison into `status.json` as `checks`. A guard whose metric
+  this run does not print stays `holds: null`, and a linked experiment (`parents:`) has to
+  measure it.
+- **`$WORK` is `<project>/work/<EXP>/`, shared by every attempt of one experiment.** Checkpoints
+  and whatever else a retry should pick up go there. A stage that can be cancelled or outlive a
+  scheduler's time limit is written to resume from it.
+- **`progress` is for stages measured in hours.** Its command prints one JSON object of numbers;
+  the runner records it every `every` (`progress.jsonl`, and `progress` in `status.json`). An
+  `abandon_if` rule that matches, from its `from` point on, ends the run as `abandoned`. Write
+  the rule before the run: it is `expect` for a run not worth finishing. A stage that submits
+  to a scheduler cancels its job when it is terminated.
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
   that tests nothing in particular is a way of avoiding a decision.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
@@ -98,14 +121,15 @@ What the runner does, in order:
   "resource": "thor-1", "run": "/abs/path/to/runs/<stamp>-EXP-001-a01",
   "state": "running", "stage": "build", "stage_index": 1, "stages_total": 2,
   "started": "2026-11-16T03:12:10+01:00", "updated": "2026-11-16T03:12:10+01:00",
-  "exit": null, "metrics": null, "kiseki": null, "failure": null, "note": ""
+  "exit": null, "metrics": null, "checks": null, "progress": null, "kiseki": null,
+  "failure": null, "note": ""
 }
 ```
 
-   `state` is one of `running | done | failed`. While a stage runs, `updated` moves every minute;
-   a `running` run whose `updated` stands still has lost its runner. `scripts/status.sh` reads
-   exactly these keys and tolerates nothing else — no other file is consulted to answer "what is
-   running".
+   `state` is one of `running | done | failed | abandoned`. While a stage runs, `updated` moves
+   every minute; a `running` run whose `updated` stands still has lost its runner.
+   `scripts/status.sh` reads exactly these keys and tolerates nothing else — no other file is
+   consulted to answer "what is running".
 3. Writes `provenance.json`: `scripts/provenance.sh` over the spec's `provenance.repos`, plus the
    versions from `hooks.py` under `resource`.
 4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
@@ -113,8 +137,9 @@ What the runner does, in order:
    `$RUN/log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's
    `artifacts` globs — an empty glob is a failed stage, even if the command exited 0 — and runs
    its `metrics`.
-5. Writes `metrics.json` and the final `status.json` (`done`, or `failed` with `exit` and
-   `failure`) and releases the claim, also when a stage fails or the runner is killed.
+5. Writes `metrics.json`, the `checks` of `expect` and `guards`, and the final `status.json`
+   (`done`, `failed` with `exit` and `failure`, or `abandoned` with the rule in `note`), and
+   releases the claim, also when a stage fails or the runner is killed.
 
 Wait for the end with `scripts/status.sh --wait`: it blocks until a run changes state or stalls,
 then prints the table. If your shell tool has a time limit, wrap it (`timeout 9m ...`, exit 124 =
@@ -156,8 +181,12 @@ Append to `results.tsv` — never rewrite, one row per run:
 2026-11-16T03:12  EXP-001  thor-1  gpu_compute_ms.p50=17.8  21.3  -16%  supported  keep  trt-bench/2026-11-16T031200  AWQ 4-bit, opt level
 ```
 
-`status` is `keep`, `discard` or `crash`. `verdict` is `supported`, `refuted` or `inconclusive`; a
-run whose spec had no `expect` (baseline, canary, diagnostic) is `no-verdict` and is not a finding.
+`status` is `keep`, `discard`, `crash` or `pending`. `verdict` is `supported`, `refuted` or
+`inconclusive`; a run whose spec had no `expect` (baseline, canary, diagnostic) is `no-verdict`
+and is not a finding. Read both from `checks`: `keep` needs `expect` and every guard to hold. A
+guard nobody has measured yet makes the row `pending`; the linked experiment that measures it
+adds the row that settles both. An `abandoned` run is `refuted` and `discard`, with the rule in
+the note.
 
 Then one entry in `findings.md`, labelled (`FACT` / `OBSERVATION` / `INTERPRETATION` / `HYPOTHESIS`),
 with the run id. Update the hypothesis status.
@@ -182,5 +211,7 @@ with the run id. Update the hypothesis status.
 - Repeatable, the spec is wrong (a command, a config, a parameter): **do not retry**. Report the
   failing line and the last 30 log lines to the orchestrator; the spec needs a change.
 - Timeout: killed at `timeout` → `state: failed`, exit 124, no metrics. Report it as such.
+- Cancelled or out of time on a stage that resumes from `$WORK`: launch the next attempt. It
+  continues where the last one stopped and does not count as a failure.
 - Never quietly relax a limit, change a parameter, or run "just one more" variant. That is a new
   experiment and the orchestrator's decision.

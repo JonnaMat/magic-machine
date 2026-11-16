@@ -22,7 +22,7 @@ scripts/status.sh --json
 
 Compare against what you reported last time. Report **only**:
 
-- a run that changed state (`running -> done|failed`, new `running`);
+- a run that changed state (`running -> done|failed|abandoned`, new `running`);
 - a `running` run whose `updated` is older than 2× its expected stage time (stalled);
 - a run with `state: done` but no `metrics.json`;
 - a resource claim whose `holder` pid is gone, or a claim older than its `ttl`;

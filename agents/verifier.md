@@ -25,8 +25,9 @@ The run directory, the metric name, the claimed value, and the baseline it is co
    the artifact was written? Do the stage logs show the command in the spec, unchanged?
 5. **Baseline.** Was the baseline measured on the same resource, method and versions? If not, say so
    and treat the delta as unavailable.
-6. **Plausibility.** Compare against the spec's `expect` and against the physical bound (memory
-   bandwidth, peak FLOPS, device power). A 10× win is a bug or a different measurement.
+6. **Plausibility.** Compare against the spec's `expect` and `guards`, recomputed from your own
+   value and not read from `checks`, and against the physical bound (memory bandwidth, peak FLOPS,
+   device power). A 10× win is a bug or a different measurement.
 
 ## Output
 

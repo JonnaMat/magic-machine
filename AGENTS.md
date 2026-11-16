@@ -33,6 +33,7 @@ in plain files. Read `skills/research-orchestrator/SKILL.md` first; it is the pr
 ~/research/<project>/project.toml        objective, metric, baseline, target
 ~/research/<project>/results.tsv         the experiment log; append only
 ~/research/<project>/findings.md         what the evidence means, labelled
+~/research/<project>/ideas.md            everything worth trying; the human adds to it
 ~/research/<project>/hypotheses/         one falsifiable statement per file
 ~/research/<project>/experiments/        one YAML per experiment
 ~/research/<project>/runs/<stamp>/       one directory per execution (log, metrics, artifacts)
