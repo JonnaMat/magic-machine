@@ -304,7 +304,8 @@ Runs are detached (`scripts/run.py`): nothing in this session keeps them alive, 
 notices when they end. After every dispatch, start one
 
 ```bash
-scripts/status.sh --wait     # blocks until a run changes state or stalls, then prints the table
+scripts/status.sh --wait --only ~/research/<project>   # blocks until one of this project's
+                                                       # runs changes state or stalls
 ```
 
 as a background command of the kind the runtime calls you back for when it exits (Claude Code:

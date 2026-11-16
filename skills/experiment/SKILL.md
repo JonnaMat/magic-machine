@@ -143,10 +143,10 @@ What the runner does, in order:
    (`done`, `failed` with `exit` and `failure`, or `abandoned` with the rule in `note`), and
    releases the claim, also when a stage fails or the runner is killed.
 
-Wait for the end with `scripts/status.sh --wait`: it blocks until a run changes state or stalls,
-then prints the table. If your shell tool has a time limit, wrap it (`timeout 9m ...`, exit 124 =
-still running) and repeat. The run does not need you: if you must stop before it ends, report the
-run path and `state: running`.
+Wait for the end with `scripts/status.sh --wait --only <run directory>`: it blocks until that run
+changes state or stalls, then prints its row. If your shell tool has a time limit, wrap it
+(`timeout 9m ...`, exit 124 = still running) and repeat. The run does not need you: if you must
+stop before it ends, report the run path and `state: running`.
 
 Once the run is `done`:
 
