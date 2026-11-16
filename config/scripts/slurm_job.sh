@@ -3,7 +3,7 @@
 #
 # Run one stage's COMMAND as a Slurm batch job and wait for it, from inside a run.py stage.
 #
-#   NAME     short job name; the Slurm job is named ro-$RESOURCE-NAME
+#   NAME     short job name; the Slurm job is named ro.$RESOURCE.NAME
 #   GPUS     GPU count; 0 requests none. The resource's gpu_flag and sbatch_cpu (below) say which
 #            sbatch flags either case becomes.
 #            Pin nothing here: a node or GPU type belongs in the resource's sbatch flags, if anywhere.
@@ -42,8 +42,8 @@
 #   - Exit 0 only if the job ended COMPLETED with exit code 0:0.
 #
 # hooks.py can tell its slots apart by the job name: a resource is busy while one of the user's
-# jobs named ro-<resource>-* is pending or running, e.g.
-#   squeue -h -u $USER -t PENDING,RUNNING -o '%i %u %P %j' | awk '$4 ~ /^ro-<resource>-/'
+# jobs named ro.<resource>.* is pending or running, e.g.
+#   squeue -h -u $USER -t PENDING,RUNNING -o '%i %u %P %j' | awk 'index($4, "ro.<resource>.") == 1'
 set -euo pipefail
 NAME=$1 GPUS=$2 TIME=$3 WORKDIR=$4 OUT=$5
 shift 5
@@ -86,7 +86,7 @@ fi
 LOGIN=${HOST:+$HOST:} # scp and rsync prefix of a path on the login node
 JOBS=${RO_SLURM_JOBS_DIR:-$JOBS}
 [[ $JOBS ]] || { echo "slurm_job.sh: set resources.$RESOURCE.jobs_dir in env.toml (a directory shared by login and compute nodes) or RO_SLURM_JOBS_DIR" >&2; exit 2; }
-JOBNAME=ro-$RESOURCE-$NAME
+JOBNAME=ro.$RESOURCE.$NAME
 STATE=$WORK/$NAME.jobid
 mkdir -p "$OUT"
 
