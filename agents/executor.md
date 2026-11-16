@@ -30,12 +30,15 @@ Otherwise follow this brief exactly.
 When a run fails because the machinery is broken, not the experiment, fix it and launch the next
 attempt (`a02`, `a03`):
 
-- `scripts/run.py`, `scripts/status.sh`, `scripts/provenance.sh` or `hooks.py` crashes or
-  misbehaves;
+- `hooks.py` crashes or misbehaves;
 - the environment lacks something the spec's commands assume: a package, a path, a permission, or
   it holds the claim of a runner that died;
 - a script the spec calls crashes for a reason unrelated to what it measures: a typo, a missing
   import, a wrong path.
+
+This repository's `scripts/` are shared code in git, not this machine's setup: never edit them.
+What is specific to this machine goes into `hooks.py`. When `run.py`, `status.sh` or
+`provenance.sh` is the broken part, report the failing line and the diff you would make, and stop.
 
 Make the smallest fix, leave it uncommitted and put its diff in the report. Two fixes at most;
 then report the failing line and stop. What is measured stays untouched: the spec's commands and

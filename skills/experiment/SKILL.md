@@ -205,9 +205,10 @@ with the run id. Update the hypothesis status.
 
 - Transient (OOM flake, node failure, ssh drop, device reboot): retry once, new run directory
   (`-a02`), same spec.
-- Repeatable, the machinery is broken (the runner, `hooks.py`, a script the spec calls, a missing
-  dependency or path): the executor fixes it, reports the diff and launches the next attempt; two
-  fixes at most.
+- Repeatable, the machinery is broken (`hooks.py`, a script the spec calls, a missing dependency
+  or path): the executor fixes it, reports the diff and launches the next attempt; two fixes at
+  most. This repository's `scripts/` are never edited from a run: a bug there is reported with
+  the failing line and a proposed diff, and machine-specific behaviour goes into `hooks.py`.
 - Repeatable, the spec is wrong (a command, a config, a parameter): **do not retry**. Report the
   failing line and the last 30 log lines to the orchestrator; the spec needs a change.
 - Timeout: killed at `timeout` → `state: failed`, exit 124, no metrics. Report it as such.
