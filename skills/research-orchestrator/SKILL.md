@@ -130,7 +130,7 @@ FORBIDDEN   no spec edits, no new experiments, no interpretation, no commits, no
 
 | Role | Use for |
 | --- | --- |
-| `executor` | claim, run one spec verbatim, collect artifacts, write metrics and status |
+| `executor` | launch one spec through `scripts/run.py`, wait, ingest, report; fix broken machinery |
 | `verifier` | independently re-read a headline number; must not be the author |
 | `watcher` | poll the fleet and report transitions; cheapest model available |
 | `designer` | turn one hypothesis into 2–4 costed competing specs (only when you would otherwise guess) |
