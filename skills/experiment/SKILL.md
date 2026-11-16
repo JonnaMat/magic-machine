@@ -27,7 +27,7 @@ provenance: {repos: [~/src/trt-bench]}   # git state recorded in provenance.json
 # Optional kill switch for a hung command, not a budget.
 # timeout: 45m
 
-# The same pipeline at its smallest size; runs first, under a 5-minute limit.
+# The same pipeline at its smallest size; `run.py --smoke` runs it first, 5-minute limit.
 smoke: |
   cd ~/src/trt-bench && ./bench.sh --config ptv3 --level min --out "$RUN/smoke"
 stages:
@@ -55,8 +55,10 @@ Rules:
 - **Literal commands.** No placeholders, no "adapt as needed". The executor runs them verbatim.
 - **`smoke` is required when the stages are expected to take more than ten minutes.** It is the
   same commands at their smallest size (two steps, one batch, the lowest level) and proves config,
-  paths, dependencies and device access. A failure ends the run as `failed` at stage `smoke`,
-  before anything expensive starts.
+  paths, dependencies and device access. It runs only when the launch asks for it (`--smoke`):
+  the first time a branch, a tool or a resource is used, and whenever something it depends on
+  changed — not on every run. A failure ends the run as `failed` at stage `smoke`, before
+  anything expensive starts.
 - **`metrics` prints one JSON object of scalar numbers.** It runs after the stage succeeds, with the
   run directory as its working directory, so it can read what the stage left under `$RUN`. Keys
   use dots: `latency_ms.p50`, `map`, `peak_vram_gb`.
@@ -76,6 +78,7 @@ detached process that outlives this session:
 
 ```bash
 scripts/run.py ~/research/<project>/experiments/EXP-001.yaml        # a retry adds: a02
+scripts/run.py ~/research/<project>/experiments/EXP-001.yaml --smoke        # smoke first
 ```
 
 Exit 3 means the resource is claimed or in use (the holder is printed); exit 4 means the run
@@ -85,8 +88,9 @@ What the runner does, in order:
 
 1. Claims the resource (`mkdir <projects>/.state/resources/<resource>`, atomic), then asks
    `hooks.py` (next to `env.toml`) what else is using it and which versions it runs.
-2. Creates `runs/<stamp>-<EXP>-<attempt>/` and writes `status.json`, state `running`. It is the
-   only progress signal anyone else can see:
+2. Creates `runs/<stamp>-<EXP>-<attempt>/`, copies `run.py`, `hooks.py` and the spec into its
+   `runner/` as they were at launch, and writes `status.json`, state `running`. It is the only
+   progress signal anyone else can see:
 
 ```json
 {
@@ -104,7 +108,7 @@ What the runner does, in order:
    running".
 3. Writes `provenance.json`: `scripts/provenance.sh` over the spec's `provenance.repos`, plus the
    versions from `hooks.py` under `resource`.
-4. Runs the spec's `smoke` first, if it has one, under a 5-minute limit; a failure ends the run
+4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
    there. Then runs each stage with `bash -c` from the run directory, output appended to
    `$RUN/log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's
    `artifacts` globs — an empty glob is a failed stage, even if the command exited 0 — and runs

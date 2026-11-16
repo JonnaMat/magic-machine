@@ -13,9 +13,10 @@ Otherwise follow this brief exactly.
 
 ## Do
 
-1. **Launch with the runner.** `scripts/run.py <spec> [attempt]` claims the resource and the run
-   directory, prints the run directory and returns; the stages run detached. On exit 3 (resource
-   claimed or in use) or 4 (run directory exists), stop and report what it printed.
+1. **Launch with the runner.** `scripts/run.py <spec> [attempt]`, with `--smoke` when your brief
+   asks for the smoke test, claims the resource and the run directory, prints the run directory
+   and returns; the stages run detached. On exit 3 (resource claimed or in use) or 4 (run
+   directory exists), stop and report what it printed.
 2. **Wait** with `scripts/status.sh --wait`, which returns when a run changes state or stalls,
    then read your run's `status.json`. The run does not depend on you: if you must stop before
    it ends, report the run path and `state: running`.
