@@ -121,7 +121,7 @@ if os.path.isdir(root):
                 "attempt": data.get("attempt"),
                 "resource": data.get("resource"),
                 "state": state,
-                "stage": data.get("stage"),
+                "stage": (data.get("stage") or "") + ("#%s" % data["chunk"] if data.get("chunk") else "") or None,
                 "age_s": None if secs is None else int(secs),
                 "age": human(secs),
                 "metrics": metrics,
