@@ -71,7 +71,8 @@ rewrite a row; correct the record with a new row and a note.
    Missing pieces: ask, or state the assumption in `project.toml`. Several numbers to improve:
    one `[[metric]]` each, the first ranks experiments, and the project is done when every target
    is reached. A limit that is not being pushed is a `[[guard]]`. Each has its own measured
-   baseline.
+   baseline. The human states each as `measure`; you choose its `name`, the key your experiment's
+   `metrics:` prints, and write it into `project.toml` with the baseline experiment.
 3. **Hypothesize.** One falsifiable statement per file: metric, relation, threshold, and what would
    refute it. Refuted hypotheses stay; they are the record of what not to retry. Every experiment
    names the hypothesis it tests; every hypothesis has a status and the runs that tested it.
