@@ -174,7 +174,8 @@ rm -rf "$parent"
    A trt-bench run is ingested through its own `artifacts/` tree, not the run directory: kiseki
    does not look inside a directory that has a `kiseki.json`, so the run directory would be read
    as a generic run, without the engine grouping, charts and host facts. The stage rsyncs
-   trt-bench's `artifacts/` (without `*.engine`) to `$RUN/trt/`; step 6 then ingests that tree,
+   trt-bench's `artifacts/` (without `*.engine`) to `$WORK/trt/`, not into the run directory
+   (kiseki keeps the copy), and its `metrics` read from there; step 6 then ingests that tree,
    with the experiment's context in a `kiseki.json` in each build directory (the one with
    `configs.txt`). Kiseki names a build by its engine's hash, so the engines the stage kept in
    `$WORK/engines/` (same layout as `trt/`) are linked in: ingest hashes them and never copies
@@ -182,7 +183,7 @@ rm -rf "$parent"
 
 ```bash
 parent="$(mktemp -d)"
-cp -R "$RUN"/trt/. "$parent"/
+cp -R "$ROOT/work/$EXP/trt"/. "$parent"/
 cp -Rs "$ROOT/work/$EXP/engines"/. "$parent"/
 find "$parent" -name configs.txt -printf '%h\n' | while read -r build; do
 cat > "$build/kiseki.json" <<EOF
