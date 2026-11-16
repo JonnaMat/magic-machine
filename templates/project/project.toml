@@ -29,7 +29,8 @@ prefer = [
 # What the project pushes, one [[metric]] each. The first ranks experiments; the project is done
 # when every target is reached.
 [[metric]]
-name = "latency_ms.p50"         # exactly a key printed by an experiment's `metrics:`
+measure = "median GPU latency in ms at the opt input size"   # in your words
+# name = "latency_ms.p50"       # the orchestrator sets it: the key its experiment's `metrics:` prints
 better = "lower"                # lower | higher
 target = 18.0                   # the number that ends the project; omit to go as far as it goes
 # baseline = 21.3              # uncomment once measured; absent = must measure first
@@ -43,7 +44,8 @@ target = 18.0                   # the number that ends the project; omit to go a
 
 # A limit that is not being pushed: a result counts only while every guard holds.
 # [[guard]]
-# name = "map"                  # a key printed by some experiment's `metrics:`
+# measure = "mAP on the validation set"
+# name = "map"                  # set by the orchestrator, as for a metric
 # relation = ">="
 # value = 0.61                  # the baseline's 0.62 minus the allowed 0.01
 # baseline_run = "EXP-002"
