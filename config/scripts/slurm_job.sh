@@ -154,10 +154,10 @@ done
 trap - TERM INT
 
 rsync -a "$LOGIN$JOBS/$JOBNAME-$JOB.log" "$OUT/slurm.log" 2> /dev/null || true
-acct=$(run_on_login "sacct -j $JOB -X -n -P -o State,ExitCode,Elapsed" 2> /dev/null | tr '|' ' ' || true)
+acct=$(run_on_login "sacct -j $JOB -X -n -P -o State,ExitCode,Elapsed" 2> /dev/null || true)
 [[ -n $acct ]] || acct=$(run_on_login "scontrol show job -o $JOB" 2> /dev/null \
-  | sed -nE 's/.*JobState=([^ ]+).* ExitCode=([^ ]+).* RunTime=([^ ]+).*/\1 \2 \3/p' || true)
-read -r st ex el <<< "$acct" || true
+  | sed -nE 's/.*JobState=([^ ]+).* ExitCode=([^ ]+).* RunTime=([^ ]+).*/\1|\2|\3/p' || true)
+IFS='|' read -r st ex el <<< "$acct" || true
 printf '{"job": %s, "state": "%s", "exit": "%s", "elapsed": "%s", "log": "%s"}\n' \
   "$JOB" "${st:-UNKNOWN}" "${ex:-}" "${el:-}" "$JOBS/$JOBNAME-$JOB.log" > "$OUT/job.json"
 cat "$OUT/job.json"
