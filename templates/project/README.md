@@ -13,7 +13,7 @@ One research question, its evidence, and every run that produced it.
 | `experiments/` | orchestrator | read; immutable once run |
 | `results.tsv` | orchestrator | read only — append-only |
 | `findings.md` | orchestrator | read — this is the evidence |
-| `runs/` | executor | don't touch |
+| `runs/` | `scripts/run.py` | don't touch |
 | `reports/` | orchestrator | read |
 
 `state/decisions/`, `notes/` and `reports/` appear the first time something is written into them.

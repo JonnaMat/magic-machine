@@ -16,6 +16,7 @@ import datetime
 import glob
 import importlib.util
 import json
+import math
 import os
 import shutil
 import signal
@@ -57,7 +58,8 @@ class Run:
     spec: dict[str, Any]
     attempt: str
     directory: Path
-    status: dict[str, Any] = dataclasses.field(default_factory=dict)
+    environment: dict[str, str] = dataclasses.field(init=False)
+    status: dict[str, Any] = dataclasses.field(init=False)
 
     def __post_init__(self) -> None:
         self.environment = dict(
@@ -113,13 +115,19 @@ class Run:
 
     def read_metrics(self, command: str) -> dict[str, float] | None:
         """Return the JSON object of numbers the metrics command prints, or None."""
-        output = subprocess.run(
+        process = subprocess.Popen(
             ["bash", "-c", command],
             cwd=self.directory,
             env=self.environment,
             stdout=subprocess.PIPE,
             text=True,
-        ).stdout
+            start_new_session=True,
+        )
+        try:
+            output, _ = process.communicate()
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGTERM)
         try:
             parsed = json.loads(output)
         except ValueError:
@@ -128,6 +136,8 @@ class Run:
             return None
         for value in parsed.values():
             if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return None
+            if not math.isfinite(value):
                 return None
         return parsed
 
@@ -172,14 +182,18 @@ class Run:
 
 def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
     """Detach, execute the run, record how it ended and release the claim."""
-    os.setsid()
-    log = os.open(run.directory / "log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
-    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
-    os.dup2(log, 1)
-    os.dup2(log, 2)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     failure: str | None
     try:
+        os.setsid()
+        (claim / "holder").write_text(
+            f"exp={run.spec['id']} run={run.directory} host={socket.gethostname()} "
+            f"pid={os.getpid()} at={make_timestamp()}\n"
+        )
+        log = os.open(run.directory / "log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+        os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+        os.dup2(log, 1)
+        os.dup2(log, 2)
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
         code, failure = run.execute(versions)
     except SystemExit:
         code, failure = 143, "runner killed"
@@ -202,6 +216,9 @@ def main() -> int:
     spec_path = args.spec.expanduser().resolve()
     spec = yaml.safe_load(spec_path.read_text())
     resource = spec["resource"]
+    stamp = datetime.datetime.now().strftime("%Y-%m-%dT%H-%M")
+    directory = spec_path.parent.parent / "runs" / f"{stamp}-{spec['id']}-{args.attempt}"
+    run = Run(spec, args.attempt, directory)
     hooks = load_hooks()
 
     projects = Path(os.environ.get("RO_PROJECTS") or "~/research").expanduser()
@@ -215,8 +232,6 @@ def main() -> int:
         print(f"BUSY: {resource} held by {held_by}")
         return 3
 
-    stamp = datetime.datetime.now().strftime("%Y-%m-%dT%H-%M")
-    directory = spec_path.parent.parent / "runs" / f"{stamp}-{spec['id']}-{args.attempt}"
     claimed = False
     try:
         users = hooks.list_resource_users(resource)
@@ -226,6 +241,7 @@ def main() -> int:
         versions = hooks.probe_resource(resource)
         directory.parent.mkdir(exist_ok=True)
         directory.mkdir()
+        run.write_status()
         claimed = True
     except FileExistsError:
         print(f"RUN EXISTS: {directory}")
@@ -234,14 +250,7 @@ def main() -> int:
         if not claimed:
             claim.rmdir()
 
-    run = Run(spec, args.attempt, directory)
-    run.write_status()
-    child = os.fork()
-    if child:
-        (claim / "holder").write_text(
-            f"exp={spec['id']} run={directory} host={socket.gethostname()} "
-            f"pid={child} at={make_timestamp()}\n"
-        )
+    if os.fork():
         print(directory)
         return 0
     return supervise(run, versions, claim)

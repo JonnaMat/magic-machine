@@ -15,7 +15,7 @@ PROJECTS="${RO_PROJECTS:-$HOME/research}"
 if [ "${1:-}" = "--wait" ]; then
     shift
     list_states() {
-        sh "$0" --json | python3 -c '
+        sh "$0" "$@" --json | python3 -c '
 import json, sys
 fleet = json.load(sys.stdin)
 for run in fleet["runs"]:
@@ -24,8 +24,8 @@ for claim in fleet["claims"]:
     print(claim["resource"], claim["stale"])
 '
     }
-    first=$(list_states)
-    while [ "$(list_states)" = "$first" ] && printf '%s\n' "$first" | grep -q ' running False$'; do
+    first=$(list_states "$@")
+    while [ "$(list_states "$@")" = "$first" ] && printf '%s\n' "$first" | grep -q ' running False$'; do
         sleep 30
     done
 fi
