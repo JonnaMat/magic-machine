@@ -19,8 +19,8 @@ One research question, its evidence, and every run that produced it.
 | `reports/` | orchestrator | read |
 
 `state/decisions/`, `notes/` and `reports/` appear the first time something is written into them.
-`experiments/` and `runs/` are here from the start with a note on how they are named, because they
-are the two things you will look at most: one spec per design, one directory per attempt.
+`experiments/`, `runs/` and `hypotheses/` are here from the start with a note on what goes in them:
+one spec per design, one directory per attempt, one file per hypothesis.
 
 Everything else is evidence and working state. If you find yourself editing it, the method is
 leaking into your hands — tell the orchestrator what to change instead.
