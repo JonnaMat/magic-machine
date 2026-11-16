@@ -17,7 +17,7 @@ Otherwise follow this brief exactly.
    asks for the smoke test, claims the resource and the run directory, prints the run directory
    and returns; the stages run detached. On exit 3 (resource claimed or in use) or 4 (run
    directory exists), stop and report what it printed.
-2. **Wait** with `scripts/status.sh --wait --run <run directory>`, which returns when your run
+2. **Wait** with `scripts/status.sh --wait --only <run directory>`, which returns when your run
    changes state or stalls, then read its `status.json`. The run does not depend on you: if you
    must stop before it ends, report the run path and `state: running`.
 3. When it is `done`, check that `metrics.json`, `provenance.json` and the artifacts exist,

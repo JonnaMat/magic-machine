@@ -1,12 +1,10 @@
 #!/bin/sh
 # Fleet status: one row per run, plus resource claims. Read-only.
 #
-#   status.sh                 human table
-#   status.sh --json          machine-readable (what a watcher reads)
-#   status.sh --stale-min 45  minutes after which a running run is "stalled"
-#   status.sh --wait          block until a run changes state or stalls, then print the table
-#   status.sh --run DIR       only the run in DIR (repeatable); with --wait, wait for it alone
-#   status.sh --project NAME  only that project's runs (repeatable); with --wait, likewise
+#   status.sh             the table
+#   status.sh --json      the same as JSON (what a watcher reads)
+#   status.sh --only DIR  only the runs under DIR, a project directory or one run directory
+#   status.sh --wait      block until a listed run changes state or stalls, then print the table
 #
 # Reads $RO_PROJECTS (default ~/research). No dependencies beyond python3.
 
@@ -20,15 +18,12 @@ if [ "${1:-}" = "--wait" ]; then
         sh "$0" "$@" --json | python3 -c '
 import json, sys
 fleet = json.load(sys.stdin)
-listed = {run["run"] for run in fleet["runs"]}
 for run in fleet["runs"]:
     print(run["run"], run["state"], run["stalled"])
 for claim in fleet["claims"]:
-    if not fleet["filtered"] or claim["fields"].get("run") in listed:
-        print(claim["resource"], claim["stale"])
+    print(claim["resource"], claim["stale"])
 '
     }
-    sh "$0" "$@" --json > /dev/null
     first=$(list_states "$@")
     while [ "$(list_states "$@")" = "$first" ] && printf '%s\n' "$first" | grep -q ' running False$'; do
         sleep 30
@@ -47,16 +42,15 @@ root = os.path.expanduser(sys.argv[1])
 argv = sys.argv[2:]
 as_json = "--json" in argv
 stale_min = 45
-if "--stale-min" in argv:
-    stale_min = int(argv[argv.index("--stale-min") + 1])
+only = os.path.realpath(argv[argv.index("--only") + 1]) if "--only" in argv else None
 
 
-def read_values(flag):
-    return [value for name, value in zip(argv, argv[1:]) if name == flag]
+def is_listed(run_dir):
+    if only is None:
+        return True
+    path = os.path.realpath(run_dir) if run_dir else ""
+    return path == only or path.startswith(only + os.sep)
 
-
-only_projects = read_values("--project")
-only_runs = {os.path.realpath(os.path.expanduser(path)) for path in read_values("--run")}
 
 UTC = datetime.timezone.utc
 now = datetime.datetime.now(UTC)
@@ -165,14 +159,8 @@ if os.path.isdir(claims_dir):
             "stale": pid_dead or (secs is not None and secs > 12 * 3600),
         })
 
-if only_projects:
-    runs = [r for r in runs if r["project"] in only_projects]
-if only_runs:
-    unknown = only_runs - {os.path.realpath(r["run"]) for r in runs}
-    if unknown:
-        sys.exit("no run in %s" % ", ".join(sorted(unknown)))
-    runs = [r for r in runs if os.path.realpath(r["run"]) in only_runs]
-
+runs = [r for r in runs if is_listed(r["run"])]
+claims = [c for c in claims if is_listed(c["fields"].get("run"))]
 runs.sort(key=lambda r: r["age_s"] if r["age_s"] is not None else -1)
 totals = {
     "projects": len(projects),
@@ -188,7 +176,6 @@ if as_json:
     json.dump({
         "generated": now.isoformat(timespec="seconds"),
         "root": root,
-        "filtered": bool(only_projects or only_runs),
         "projects": projects,
         "runs": runs,
         "claims": claims,
