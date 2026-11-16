@@ -23,7 +23,7 @@ No framework, no daemon, no database. The state is Markdown, YAML, TSV and a run
 ```bash
 git clone <this repo> ~/src/research-orchestrator
 cd ~/src/research-orchestrator
-chmod +x scripts/*
+mkdir -p scripts && cp -n config/scripts/* scripts/ && chmod +x scripts/*   # local copy, gitignored
 mkdir -p ~/.claude/skills ~/.claude/agents
 
 for s in research-orchestrator experiment setup; do
@@ -64,8 +64,9 @@ skills/
   setup/                   read the machine, ask the rest -> env.toml, hooks.py, smoke test
 agents/                    executor, verifier, watcher (model chosen per role in env.toml)
 templates/project/         the only thing you copy: `cp -r templates/project ~/research/<name>`
-scripts/                   run.py (detached runner), status.sh (fleet table, --wait), provenance.sh
+scripts/                   this machine's copy of config/scripts/, gitignored; runs use and fix it
 adapters/                  reference cards: known-good command lines per tool
-config/                    env.example.toml (the schema), hooks.example.py (machine-specific steps)
+config/                    env.example.toml (the schema), hooks.example.py (machine-specific steps),
+                           scripts/ (run.py runner, status.sh fleet table and --wait, provenance.sh)
 docs/                      decisions.md: why, and what was rejected
 ```
