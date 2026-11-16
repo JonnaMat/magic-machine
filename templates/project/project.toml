@@ -26,8 +26,9 @@ prefer = [
   # "changes that need no retraining before changes that do",
 ]
 
-# The one number experiments are ranked by.
-[metric]
+# What the project pushes, one [[metric]] each. The first ranks experiments; the project is done
+# when every target is reached.
+[[metric]]
 name = "latency_ms.p50"         # exactly a key printed by an experiment's `metrics:`
 better = "lower"                # lower | higher
 target = 18.0                   # the number that ends the project; omit to go as far as it goes
@@ -35,8 +36,12 @@ target = 18.0                   # the number that ends the project; omit to go a
 # baseline_run = "EXP-001"
 # abandon_if = 45.0            # the number that kills the direction
 
-# A constraint with a number: a result counts only while every guard holds. With several numbers
-# to reach at once, the first is [metric] and the others are guards set to their targets.
+# [[metric]]
+# name = "miou"
+# better = "higher"
+# target = 0.70
+
+# A limit that is not being pushed: a result counts only while every guard holds.
 # [[guard]]
 # name = "map"                  # a key printed by some experiment's `metrics:`
 # relation = ">="

@@ -92,7 +92,7 @@ if os.path.isdir(root):
                 meta = tomllib.load(fh) if tomllib else {}
         except (OSError, ValueError):
             meta = {}
-        metric = meta.get("metric") or {}
+        metric = (meta.get("metric") or [{}])[0]
         declared = meta.get("name") or name
         projects.append({
             "name": declared,

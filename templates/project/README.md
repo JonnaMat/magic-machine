@@ -6,7 +6,7 @@ One research question, its evidence, and every run that produced it.
 
 | Path | Written by | Your job |
 | --- | --- | --- |
-| `project.toml` | **you** | state the objective, the single metric, the target, the gates |
+| `project.toml` | **you** | state the objective, the metrics and their targets, the guards, the gates |
 | `state/decisions/` | orchestrator | **answer these** — they are the only thing blocking it |
 | `notes/` | you and orchestrator | environment quirks worth not rediscovering |
 | `ideas.md` | you and orchestrator | add an idea whenever you have one |
