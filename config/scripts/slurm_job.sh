@@ -4,9 +4,8 @@
 # Run one stage's COMMAND as a Slurm batch job and wait for it, from inside a run.py stage.
 #
 #   NAME     short job name; the Slurm job is named ro-$RESOURCE-NAME
-#   GPUS     GPU count, untyped (--gres=gpu:GPUS); 0 requests none and sets --mem and
-#            --cpus-per-task to RO_SLURM_CPU_MEM / RO_SLURM_CPU_CPUS (default 4G / 2), since a
-#            cluster may refuse GPU-less jobs without them.
+#   GPUS     GPU count; 0 requests none. The resource's gpu_flag and sbatch_cpu (below) say which
+#            sbatch flags either case becomes.
 #            Pin nothing here: a node or GPU type belongs in the resource's sbatch flags, if anywhere.
 #   TIME     Slurm time limit (e.g. 2-00:00:00)
 #   WORKDIR  directory on the cluster the job runs in (a checkout)
@@ -23,7 +22,12 @@
 #                                      on a filesystem the compute nodes share with the login node
 #                                      (a per-node /home is not), so there is no default.
 #                                      RO_SLURM_JOBS_DIR overrides it.
-#   resources.<RESOURCE>.sbatch     -> extra sbatch flags, a list (optional)
+#   resources.<RESOURCE>.gpu_flag   -> the sbatch flag that requests GPUS, {gpus} being the count
+#                                      (optional, default "--gres=gpu:{gpus}", which is untyped)
+#   resources.<RESOURCE>.sbatch_cpu -> sbatch flags of a job with GPUS 0, a list (optional), for a
+#                                      cluster that refuses such a job without --mem or
+#                                      --cpus-per-task
+#   resources.<RESOURCE>.sbatch     -> extra sbatch flags of every job, a list (optional)
 #
 # Behaviour:
 #   - The job id is kept in $WORK/NAME.jobid: rerunning the stage (an a02 after the runner was
@@ -48,7 +52,7 @@ shift 5
 : "${RESOURCE:?RESOURCE unset (run.py sets it)}" "${WORK:?WORK unset (run.py sets it)}"
 
 read_env() {  # print ssh host (empty: local), partition, jobs_dir, then one sbatch flag per line
-  python3 - "$RESOURCE" <<'PY'
+  python3 - "$RESOURCE" "$GPUS" <<'PY'
 import os, sys
 try:
     import tomllib
@@ -61,14 +65,19 @@ host = env["hosts"][res["host"]]
 print("" if host.get("local") else host["ssh"])
 print(res.get("partition", ""))
 print(res.get("jobs_dir", ""))
-for flag in res.get("sbatch", []):
+gpus = int(sys.argv[2])
+if gpus:
+    flags = [res.get("gpu_flag", "--gres=gpu:{gpus}").format(gpus=gpus)]
+else:
+    flags = res.get("sbatch_cpu", [])
+for flag in flags + res.get("sbatch", []):
     print(flag)
 PY
 }
 mapfile -t cfg < <(read_env)
 ((${#cfg[@]} >= 3)) || { echo "slurm_job.sh: cannot read resources.$RESOURCE from env.toml" >&2; exit 2; }
 HOST=${cfg[0]} PARTITION=${cfg[1]} JOBS=${cfg[2]}
-EXTRA=("${cfg[@]:3}")
+FLAGS=("${cfg[@]:3}")
 if [[ -n $HOST ]]; then
   run_on_login() { ssh -o BatchMode=yes "$HOST" "$@"; }
 else
@@ -106,14 +115,10 @@ else
   {
     echo '#!/bin/bash -l'
     [[ -z $PARTITION ]] || echo "#SBATCH -p $PARTITION"
-    if ((GPUS == 0)); then
-      echo "#SBATCH --mem=${RO_SLURM_CPU_MEM:-4G}"
-      echo "#SBATCH --cpus-per-task=${RO_SLURM_CPU_CPUS:-2}"
-    else echo "#SBATCH --gres=gpu:$GPUS"; fi
     echo "#SBATCH -t $TIME"
     echo "#SBATCH -J $JOBNAME"
     echo "#SBATCH -o $JOBS/$JOBNAME-%j.log"
-    for flag in "${EXTRA[@]}"; do echo "#SBATCH $flag"; done
+    for flag in "${FLAGS[@]}"; do echo "#SBATCH $flag"; done
     echo 'set -euo pipefail'
     echo "cd $(printf %q "$WORKDIR")"
     echo 'echo "job $SLURM_JOB_ID node ${SLURMD_NODENAME:-$(hostname)} gpus ${CUDA_VISIBLE_DEVICES:-none}"'
