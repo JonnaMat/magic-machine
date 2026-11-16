@@ -40,8 +40,9 @@ Then, in an agent session on the machine that will host the work:
 Read skills/setup/SKILL.md and set this machine up.
 ```
 
-That interview writes `env.toml` and `hooks.py` under `~/.config/research-orchestrator/` and proves
-the loop with a smoke test. Nothing else is installed.
+It reads what it can from the machine, asks the rest, writes `env.toml` and `hooks.py` under
+`~/.config/research-orchestrator/` and proves the loop with a smoke test. Nothing else is
+installed.
 
 ## First project
 
@@ -60,7 +61,7 @@ Then run `scripts/status.sh` and start the orchestrator skill.
 skills/
   research-orchestrator/   the lead: prioritise, dispatch, verify, record, keep going unattended, report
   experiment/              author one spec; the execution protocol; keep/discard
-  setup/                   environment interview -> env.toml + smoke test
+  setup/                   read the machine, ask the rest -> env.toml, hooks.py, smoke test
 agents/                    executor, verifier, watcher (model chosen per role in env.toml)
 templates/project/         the only thing you copy: `cp -r templates/project ~/research/<name>`
 scripts/                   run.py (detached runner), status.sh (fleet table, --wait), provenance.sh
