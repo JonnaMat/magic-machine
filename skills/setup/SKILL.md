@@ -110,7 +110,7 @@ where the next session finds the command it is allowed to put in a spec.
 - Write `~/research/<project>/notes/env-notes.md`: quirks, credential location, clock/thermal rules,
   gotchas — anything a future session would otherwise rediscover the hard way.
 - Write the file the runtime loads at session start into the projects root (Claude Code:
-  `CLAUDE.md` with the one line `@<repo>/AGENTS.md`) and start the session there, so a restarted
+  `CLAUDE.md` with the one line `@<repo>/skills/research-orchestrator/SKILL.md`) and start the session there, so a restarted
   session re-enters the protocol without the human.
 - Report: what was configured, what was verified, what is still unknown, and the exact next step.
 - Re-run this skill whenever a host, tool or path changes. It is idempotent: update, do not
