@@ -1,10 +1,10 @@
 #!/bin/sh
 # Fleet status: one row per run, plus resource claims. Read-only.
 #
-#   status.sh                 human table
-#   status.sh --json          machine-readable (what a watcher reads)
-#   status.sh --stale-min 45  minutes after which a running run is "stalled"
-#   status.sh --wait          block until a run changes state or stalls, then print the table
+#   status.sh             the table
+#   status.sh --json      the same as JSON (what a watcher reads)
+#   status.sh --only DIR  only the runs under DIR, a project directory or one run directory
+#   status.sh --wait      block until a listed run changes state or stalls, then print the table
 #
 # Reads $RO_PROJECTS (default ~/research). No dependencies beyond python3.
 
@@ -42,8 +42,15 @@ root = os.path.expanduser(sys.argv[1])
 argv = sys.argv[2:]
 as_json = "--json" in argv
 stale_min = 45
-if "--stale-min" in argv:
-    stale_min = int(argv[argv.index("--stale-min") + 1])
+only = os.path.realpath(argv[argv.index("--only") + 1]) if "--only" in argv else None
+
+
+def is_listed(run_dir):
+    if only is None:
+        return True
+    path = os.path.realpath(run_dir) if run_dir else ""
+    return path == only or path.startswith(only + os.sep)
+
 
 UTC = datetime.timezone.utc
 now = datetime.datetime.now(UTC)
@@ -152,6 +159,8 @@ if os.path.isdir(claims_dir):
             "stale": pid_dead or (secs is not None and secs > 12 * 3600),
         })
 
+runs = [r for r in runs if is_listed(r["run"])]
+claims = [c for c in claims if is_listed(c["fields"].get("run"))]
 runs.sort(key=lambda r: r["age_s"] if r["age_s"] is not None else -1)
 totals = {
     "projects": len(projects),
