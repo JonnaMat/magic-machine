@@ -83,7 +83,7 @@ if [[ -n $HOST ]]; then
 else
   run_on_login() { bash -c "$*"; }
 fi
-LOGIN=${HOST:+$HOST:} # scp and rsync prefix of a path on the login node
+LOGIN=${HOST:+$HOST:} # scp prefix of a path on the login node
 JOBS=${RO_SLURM_JOBS_DIR:-$JOBS}
 [[ $JOBS ]] || { echo "slurm_job.sh: set resources.$RESOURCE.jobs_dir in env.toml (a directory shared by login and compute nodes) or RO_SLURM_JOBS_DIR" >&2; exit 2; }
 [[ $JOBS != "~"* && $WORKDIR != "~"* ]] || {
@@ -164,7 +164,8 @@ while true; do
 done
 trap - TERM INT
 
-rsync -a "$LOGIN$JOBS/$JOBNAME-$JOB.log" "$OUT/slurm.log" 2> /dev/null || true
+scp -q "$LOGIN$JOBS/$JOBNAME-$JOB.log" "$OUT/slurm.log" \
+  || echo "slurm_job.sh: could not fetch $JOBS/$JOBNAME-$JOB.log" >&2
 acct=$(run_on_login "sacct -j $JOB -X -n -P -o State,ExitCode,Elapsed" 2> /dev/null || true)
 [[ -n $acct ]] || acct=$(run_on_login "scontrol show job -o $JOB" 2> /dev/null \
   | sed -nE 's/.*JobState=([^ ]+).* ExitCode=([^ ]+).* RunTime=([^ ]+).*/\1|\2|\3/p' || true)
