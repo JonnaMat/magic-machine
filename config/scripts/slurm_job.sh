@@ -104,7 +104,15 @@ print_queue_state() {
   fi
 }
 
+cancel_job() {
+  if [[ $JOB =~ ^[0-9]+$ ]]; then
+    run_on_login scancel "$JOB" && echo "slurm_job.sh: cancelled $JOB" >&2
+  fi
+  exit 143
+}
+
 JOB=
+trap cancel_job TERM INT
 if [[ -f $STATE ]]; then
   JOB=$(< "$STATE")
   state=$(print_queue_state "$JOB") || {
@@ -144,7 +152,6 @@ else
   echo "$JOB" > "$STATE"
   echo "slurm_job.sh: submitted job $JOB ($JOBNAME, $GPUS GPU, $TIME)"
 fi
-trap 'run_on_login scancel "$JOB"; echo "slurm_job.sh: cancelled $JOB" >&2' TERM INT
 
 while true; do
   if state=$(print_queue_state "$JOB"); then
