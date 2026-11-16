@@ -9,11 +9,13 @@ One research question, its evidence, and every run that produced it.
 | `project.toml` | **you** | state the objective, the single metric, the target, the gates |
 | `state/decisions/` | orchestrator | **answer these** — they are the only thing blocking it |
 | `notes/` | you and orchestrator | environment quirks worth not rediscovering |
+| `ideas.md` | you and orchestrator | add an idea whenever you have one |
 | `hypotheses/` | orchestrator | read; refuted ones stay |
 | `experiments/` | orchestrator | read; immutable once run |
 | `results.tsv` | orchestrator | read only — append-only |
 | `findings.md` | orchestrator | read — this is the evidence |
 | `runs/` | `scripts/run.py` | don't touch |
+| `work/` | the experiments' stages | don't touch: checkpoints the attempts of one experiment share |
 | `reports/` | orchestrator | read |
 
 `state/decisions/`, `notes/` and `reports/` appear the first time something is written into them.

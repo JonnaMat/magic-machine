@@ -17,16 +17,18 @@ import glob
 import importlib.util
 import json
 import math
+import operator
 import os
 import shutil
 import signal
 import socket
 import subprocess
 import sys
+import time
 import traceback
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -34,6 +36,16 @@ SCRIPTS = Path(__file__).resolve().parent
 ENV = Path(os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml")
 HOOKS = ENV.expanduser().with_name("hooks.py")
 SMOKE_TIMEOUT = "5m"
+HEARTBEAT_SECONDS = 60
+SECONDS_PER_UNIT = {"s": 1, "m": 60, "h": 3600}
+RELATIONS: dict[str, Callable[[float, float], bool]] = {
+    "<": operator.lt,
+    "<=": operator.le,
+    ">": operator.gt,
+    ">=": operator.ge,
+    "==": operator.eq,
+    "!=": operator.ne,
+}
 
 
 def make_timestamp() -> str:
@@ -50,6 +62,17 @@ def load_hooks() -> ModuleType:
     return hooks
 
 
+def check_condition(condition: dict[str, Any], metrics: dict[str, float]) -> bool | None:
+    """Return whether the metric meets the condition, or None when it was not measured."""
+    if condition["metric"] not in metrics:
+        return None
+    return RELATIONS[condition["relation"]](metrics[condition["metric"]], condition["value"])
+
+
+class Abandoned(Exception):
+    """A rule under the spec's `progress.abandon_if` matched."""
+
+
 @dataclasses.dataclass
 class Run:
     """One attempt of one experiment spec and its status.json."""
@@ -60,6 +83,7 @@ class Run:
     smoke: bool
     environment: dict[str, str] = dataclasses.field(init=False)
     status: dict[str, Any] = dataclasses.field(init=False)
+    next_poll: float = dataclasses.field(init=False, default=0.0)
 
     def __post_init__(self) -> None:
         self.environment = dict(
@@ -68,6 +92,7 @@ class Run:
             EXP=self.spec["id"],
             RESOURCE=self.spec["resource"],
             ATTEMPT=self.attempt,
+            WORK=str(self.directory.parent.parent / "work" / self.spec["id"]),
         )
         self.status = {
             "experiment": self.spec["id"],
@@ -83,6 +108,8 @@ class Run:
             "updated": None,
             "exit": None,
             "metrics": None,
+            "checks": None,
+            "progress": None,
             "kiseki": None,
             "failure": None,
             "note": "",
@@ -95,7 +122,28 @@ class Run:
         temporary.write_text(json.dumps(self.status, indent=2) + "\n")
         temporary.replace(self.directory / "status.json")
 
-    def run_command(self, command: str, timeout: str | None) -> int:
+    def poll_progress(self) -> None:
+        """Record what the progress command prints; raise Abandoned when a rule matches."""
+        progress = self.spec.get("progress")
+        if not progress or time.monotonic() < self.next_poll:
+            return
+        every = float(progress["every"][:-1]) * SECONDS_PER_UNIT[progress["every"][-1]]
+        self.next_poll = time.monotonic() + every
+        measured = self.read_metrics(progress["run"])
+        if measured is None:
+            return
+        with (self.directory / "progress.jsonl").open("a") as stream:
+            stream.write(json.dumps({"at": make_timestamp(), **measured}) + "\n")
+        self.write_status(progress=measured)
+        for rule in progress.get("abandon_if", []):
+            start = rule.get("from")
+            if start and measured.get(start["metric"], -math.inf) < start["value"]:
+                continue
+            if check_condition(rule, measured):
+                value = measured[rule["metric"]]
+                raise Abandoned(f"{rule['metric']} = {value} {rule['relation']} {rule['value']}")
+
+    def run_command(self, command: str, timeout: str | None, watch: bool = False) -> int:
         """Run a command in the run directory and return its exit code, 124 when it timed out."""
         argv = ["bash", "-c", command]
         if timeout:
@@ -106,9 +154,11 @@ class Run:
         try:
             while True:
                 try:
-                    return process.wait(timeout=60)
+                    return process.wait(timeout=HEARTBEAT_SECONDS)
                 except subprocess.TimeoutExpired:
                     self.write_status()
+                    if watch:
+                        self.poll_progress()
         finally:
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGTERM)
@@ -164,7 +214,7 @@ class Run:
             name = stage["name"]
             self.write_status(stage=name, stage_index=index)
             print(f"== stage {name}", flush=True)
-            code = self.run_command(stage["run"], self.spec.get("timeout"))
+            code = self.run_command(stage["run"], self.spec.get("timeout"), watch=True)
             if code:
                 return code, f"stage {name}: exit {code}"
             for pattern in stage.get("artifacts", []):
@@ -176,13 +226,26 @@ class Run:
                     return 1, f"stage {name}: metrics is not one JSON object of numbers"
                 metrics.update(parsed)
         (self.directory / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
-        self.write_status(metrics=metrics or None)
+        conditions = [("expect", self.spec["expect"])] if self.spec.get("expect") else []
+        conditions += [("guard", guard) for guard in self.spec.get("guards", [])]
+        checks = [
+            {
+                "role": role,
+                **condition,
+                "measured": metrics.get(condition["metric"]),
+                "holds": check_condition(condition, metrics),
+            }
+            for role, condition in conditions
+        ]
+        self.write_status(metrics=metrics or None, checks=checks or None)
         return 0, None
 
 
 def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
     """Detach, execute the run, record how it ended and release the claim."""
+    code: int | None
     failure: str | None
+    state, note = "failed", ""
     try:
         os.setsid()
         (claim / "holder").write_text(
@@ -195,15 +258,19 @@ def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
         os.dup2(log, 2)
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
         code, failure = run.execute(versions)
+        state = "failed" if code else "done"
+    except Abandoned as rule:
+        state, code, failure, note = "abandoned", None, None, f"abandoned: {rule}"
+        print(note, flush=True)
     except SystemExit:
         code, failure = 143, "runner killed"
     except Exception as error:
         traceback.print_exc()
         code, failure = 1, f"{type(error).__name__}: {error}"
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    run.write_status(state="failed" if code else "done", exit=code, failure=failure)
+    run.write_status(state=state, exit=code, failure=failure, note=note)
     shutil.rmtree(claim, ignore_errors=True)
-    return code
+    return code or 0
 
 
 def main() -> int:
@@ -245,6 +312,7 @@ def main() -> int:
         directory.parent.mkdir(exist_ok=True)
         directory.mkdir()
         (directory / "runner").mkdir()
+        Path(run.environment["WORK"]).mkdir(parents=True, exist_ok=True)
         for source in (Path(__file__), HOOKS, spec_path):
             shutil.copy2(source, directory / "runner")
         run.write_status()
