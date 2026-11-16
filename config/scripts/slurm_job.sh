@@ -1,0 +1,122 @@
+#!/bin/bash
+# slurm_job.sh NAME GPUS TIME WORKDIR OUTDIR -- COMMAND...
+#
+# Run one stage's COMMAND as a Slurm batch job and wait for it, from inside a run.py stage.
+#
+#   NAME     short job name; the Slurm job is named ro-$RESOURCE-NAME
+#   GPUS     GPU count, untyped (--gres=gpu:GPUS); 0 requests none and sets --mem and
+#            --cpus-per-task to RO_SLURM_CPU_MEM / RO_SLURM_CPU_CPUS (default 4G / 2), since a
+#            cluster may refuse GPU-less jobs without them.
+#            Pin nothing here: a node or GPU type belongs in the resource's sbatch flags, if anywhere.
+#   TIME     Slurm time limit (e.g. 2-00:00:00)
+#   WORKDIR  directory on the cluster the job runs in (a checkout)
+#   OUTDIR   local directory for job.sbatch, slurm.log and job.json (usually "$RUN/job")
+#   COMMAND  argv, quoted once with printf %q into the batch script and never re-expanded, so
+#            Hydra interpolations like '${data_root_path}' reach the program literally.
+#
+# Taken from env.toml (RO_ENV, default ~/.config/research-orchestrator/env.toml) for $RESOURCE,
+# which run.py exports:
+#   resources.<RESOURCE>.host       -> hosts.<host>.ssh, the login node to ssh to
+#   resources.<RESOURCE>.partition  -> sbatch -p
+#   resources.<RESOURCE>.jobs_dir   -> where batch scripts and logs live on the cluster; must be
+#                                      on a filesystem the compute nodes share with the login node
+#                                      (a per-node /home is not), so there is no default.
+#                                      RO_SLURM_JOBS_DIR overrides it.
+#   resources.<RESOURCE>.sbatch     -> extra sbatch flags, a list (optional)
+#
+# Behaviour:
+#   - The job id is kept in $WORK/NAME.jobid: rerunning the stage (an a02 after the runner was
+#     killed, or a resumable stage) waits on a job that is still pending or running instead of
+#     submitting a second one.
+#   - The batch script runs under `bash -l` (the login PATH), logs the node and GPUs, then COMMAND.
+#   - Terminating the stage (spec timeout, runner killed) cancels the job.
+#   - State and exit code come from sacct, or from scontrol when the accounting database is
+#     unreachable (scontrol keeps a finished job for MinJobAge, longer than the 60 s poll).
+#   - Exit 0 only if the job ended COMPLETED with exit code 0:0.
+#
+# hooks.py can tell its slots apart by the job name: a resource is busy while one of the user's
+# jobs named ro-<resource>-* is pending or running, e.g.
+#   squeue -h -u $USER -t PENDING,RUNNING -o '%i %u %P %j' | awk '$4 ~ /^ro-<resource>-/'
+set -euo pipefail
+NAME=$1 GPUS=$2 TIME=$3 WORKDIR=$4 OUT=$5
+shift 5
+[[ ${1:-} == -- ]] && shift
+(($#)) || { echo "slurm_job.sh: no command" >&2; exit 2; }
+: "${RESOURCE:?RESOURCE unset (run.py sets it)}" "${WORK:?WORK unset (run.py sets it)}"
+
+read_env() {  # print host, partition, jobs_dir, then one sbatch flag per line
+  python3 - "$RESOURCE" <<'PY'
+import os, sys, tomllib
+env = tomllib.load(open(os.path.expanduser(
+    os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml"), "rb"))
+res = env["resources"][sys.argv[1]]
+print(env["hosts"][res["host"]]["ssh"])
+print(res.get("partition", ""))
+print(res.get("jobs_dir", ""))
+for flag in res.get("sbatch", []):
+    print(flag)
+PY
+}
+mapfile -t cfg < <(read_env)
+HOST=${cfg[0]} PARTITION=${cfg[1]} JOBS=${cfg[2]}
+EXTRA=("${cfg[@]:3}")
+ssh_() { ssh -o BatchMode=yes "$HOST" "$@"; }
+JOBS=${RO_SLURM_JOBS_DIR:-$JOBS}
+[[ $JOBS ]] || { echo "slurm_job.sh: set resources.$RESOURCE.jobs_dir in env.toml (a directory shared by login and compute nodes) or RO_SLURM_JOBS_DIR" >&2; exit 2; }
+JOBNAME=ro-$RESOURCE-$NAME
+STATE=$WORK/$NAME.jobid
+mkdir -p "$OUT"
+
+alive() { [[ -n $(ssh_ "squeue -h -j $1 -o %T" 2> /dev/null) ]]; }
+
+if [[ -f $STATE ]] && alive "$(< "$STATE")"; then
+  JOB=$(< "$STATE")
+  echo "slurm_job.sh: resuming wait on job $JOB"
+else
+  {
+    echo '#!/bin/bash -l'
+    [[ -z $PARTITION ]] || echo "#SBATCH -p $PARTITION"
+    if ((GPUS == 0)); then
+      echo "#SBATCH --mem=${RO_SLURM_CPU_MEM:-4G}"
+      echo "#SBATCH --cpus-per-task=${RO_SLURM_CPU_CPUS:-2}"
+    else echo "#SBATCH --gres=gpu:$GPUS"; fi
+    echo "#SBATCH -t $TIME"
+    echo "#SBATCH -J $JOBNAME"
+    echo "#SBATCH -o $JOBS/$JOBNAME-%j.log"
+    for flag in "${EXTRA[@]}"; do echo "#SBATCH $flag"; done
+    echo 'set -euo pipefail'
+    echo "cd $(printf %q "$WORKDIR")"
+    echo 'echo "job $SLURM_JOB_ID node ${SLURMD_NODENAME:-$(hostname)} gpus ${CUDA_VISIBLE_DEVICES:-none}"'
+    echo 'command -v nvidia-smi > /dev/null && nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader || true'
+    printf '%q ' "$@"
+    echo
+  } > "$OUT/job.sbatch"
+  remote=$JOBS/$JOBNAME.$$.sbatch
+  ssh_ "mkdir -p $(printf %q "$JOBS")"
+  scp -q "$OUT/job.sbatch" "$HOST:$remote"
+  JOB=$(ssh_ "sbatch --parsable $(printf %q "$remote")" 2>&1) || true
+  JOB=${JOB%%;*}
+  if [[ ! $JOB =~ ^[0-9]+$ ]]; then
+    ssh_ "rm -f $(printf %q "$remote")" || true
+    echo "slurm_job.sh: sbatch failed: $JOB" >&2
+    exit 1
+  fi
+  ssh_ "mv $(printf %q "$remote") $(printf %q "$JOBS/$JOBNAME-$JOB.sbatch")"
+  echo "$JOB" > "$STATE"
+  echo "slurm_job.sh: submitted job $JOB ($JOBNAME, $GPUS GPU, $TIME)"
+fi
+trap 'ssh_ scancel "$JOB"; echo "slurm_job.sh: cancelled $JOB" >&2' TERM INT
+
+while alive "$JOB"; do sleep 60 & wait $!; done
+trap - TERM INT
+
+rsync -a "$HOST:$JOBS/$JOBNAME-$JOB.log" "$OUT/slurm.log" 2> /dev/null || true
+acct=$(ssh_ "sacct -j $JOB -X -n -P -o State,ExitCode,Elapsed" 2> /dev/null | tr '|' ' ' || true)
+[[ -n $acct ]] || acct=$(ssh_ "scontrol show job -o $JOB" 2> /dev/null \
+  | sed -nE 's/.*JobState=([^ ]+).* ExitCode=([^ ]+).* RunTime=([^ ]+).*/\1 \2 \3/p' || true)
+read -r st ex el <<< "$acct" || true
+printf '{"job": %s, "state": "%s", "exit": "%s", "elapsed": "%s", "log": "%s"}\n' \
+  "$JOB" "${st:-UNKNOWN}" "${ex:-}" "${el:-}" "$JOBS/$JOBNAME-$JOB.log" > "$OUT/job.json"
+cat "$OUT/job.json"
+rm -f "$STATE"
+[[ ${st:-} == COMPLETED && ${ex:-} == 0:0 ]]
