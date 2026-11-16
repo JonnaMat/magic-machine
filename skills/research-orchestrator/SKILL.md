@@ -16,11 +16,21 @@ Two rules carry the design:
    Read-only inspection (`nvidia-smi`, `ls`, `kiseki ls`) is always allowed.
 2. **Files are the truth.** Conversation is not state. If it is not in a file, it did not happen.
 
+That includes what you learn along the way. The moment something turns out to be true beyond the
+run in front of you — where a host keeps its data, a version that does not match, what a step
+costs, a worry that proved wrong — write it down without being asked: in `~/research/facts.md`
+if it holds for every project, in `facts` in `project.toml` if only for this one. One line, dated
+with `date +%F`, with how you know. A path worth pointing at again goes in the same place (in a
+project: `[references]`). When a fact stops being true, replace the line; do not let two
+disagree. `prefer` is the human's and stays theirs, and so is `env.toml`: read it, never write
+it. A change it needs goes to the human as the line to add.
+
 ## Read first
 
 ```
 ~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles, and
                                            # the facts, prefer, references of every project
+~/research/facts.md                        # what sessions learned that holds for every project
 ~/research/<project>/project.toml          # objective, metric, baseline, target
 ~/research/<project>/results.tsv           # the whole experiment log, one row per run
 ~/research/<project>/findings.md           # last entry only, unless deciding about it
@@ -92,9 +102,9 @@ Tie-breakers, in order:
    result is a good outcome.
 
 `prefer` orders the work before these tie-breakers do, and `facts` set the cost term. Both come
-from `env.toml` for every project and from `project.toml` for this one; the project wins where
-they disagree. A run that would take days is first cut down to the shortest run that can refute it,
-with a `progress` rule that ends it early.
+from `env.toml` and `~/research/facts.md` for every project and from `project.toml` for this
+one; the project wins where they disagree. A run that would take days is first cut down to the
+shortest run that can refute it, with a `progress` rule that ends it early.
 
 Say why you chose it. "It was easy to automate" is not a reason.
 
@@ -187,7 +197,7 @@ and say why the direction was dropped.
 ## Autonomy and gates
 
 Act alone: reading, analysis, authoring specs, launching within `env.toml: caps:`, retrying a
-failure, ingesting into kiseki, editing the project's own files.
+failure, ingesting into kiseki, editing the project's own files, adding to `~/research/facts.md`.
 
 **Ask first:** flashing/rebooting a device or changing firmware/DRIVE OS; changes to shared code or
 anything on the main branch; another person's jobs or shared infrastructure; deleting anything an
@@ -289,6 +299,11 @@ scripts/status.sh --wait     # blocks until a run changes state or stalls, then 
 as a background command of the kind the runtime calls you back for when it exits (Claude Code:
 Bash with `run_in_background`). When it returns: verify, record, dispatch, start it again. Never
 end a turn with a run in flight and no waiter.
+
+Never stream a log into the session (Claude Code: `Monitor` on `tail -f`): every progress line
+wakes you for a turn that changes nothing. A job outside `scripts/run.py` that is expected to
+work runs as the background command itself, so its exit is the one note you get; one this
+session did not start goes to the `watcher` below.
 
 Only where the runtime has no such callback, use a `watcher` agent instead: one for the fleet,
 cheapest model in `env.toml: models.watcher`.
@@ -398,7 +413,8 @@ One screen per project. Numbers and run ids, no narrative. Delete empty sections
    first stage. If it answers BUSY, do not launch; report the holder.
 3. Never edit an experiment spec after its first run. A changed design is a new ID.
 4. Never report a number you did not read from an artifact.
-5. Write only inside the project, the run directory, `~/research/.state/`, kiseki, and `/tmp`.
+5. Write only inside the project, the run directory, `~/research/.state/`,
+   `~/research/facts.md`, kiseki, and `/tmp`. Never `env.toml`.
 6. Keep artifacts small: metrics, logs, JSON. Reference checkpoints, engines and datasets by path
    and hash; do not copy them.
 7. One executor per experiment; one watcher for the fleet.
