@@ -29,7 +29,9 @@ Group the questions; do not dump one giant form. Stop as soon as the config is v
 6. **Kiseki.** Store path, CLI name, whether `kiseki ingest <dir> --keep` works locally, and whether
    training runs should be ingested or stay local.
 7. **Caps.** Any limits, or `-1` for none. Default to `-1`.
-8. **Models.** One model id per role: `lead`, `designer`, `implementer`, `analyst`, `verifier`,
+8. **What holds for every project.** Costs and sizes worth knowing, an order of preference,
+   checkpoints and datasets everything starts from: `facts`, `prefer` and `[references]`.
+9. **Models.** One model id per role: `lead`, `designer`, `implementer`, `analyst`, `verifier`,
    `watcher`, `scout`. Use what the runtime exposes; the role is the portable unit, the model name
    is configuration.
 
