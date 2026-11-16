@@ -155,7 +155,7 @@ Once the run is `done`:
 RUN=<the directory run.py printed>
 ROOT=$(dirname "$(dirname "$RUN")")
 EXP=EXP-001
-tool=trt-bench                     # from the adapter/tool that produced the run
+tool=autoware-ml                   # from the adapter/tool that produced the run
 name="$(basename "$ROOT")_${EXP}_$(basename "$RUN" | cut -c1-16)"
 parent="$(mktemp -d)"; stage="$parent/$name"; mkdir -p "$stage"
 cp -R "$RUN"/. "$stage"/           # run dir is small by construction
@@ -171,30 +171,27 @@ kiseki ingest "$parent" --keep     # prints <tool>/<stamp>
 rm -rf "$parent"
 ```
 
-   A trt-bench run is ingested through its own `artifacts/` tree, not the run directory: kiseki
-   does not look inside a directory that has a `kiseki.json`, so the run directory would be read
-   as a generic run, without the engine grouping, charts and host facts. The stage rsyncs
-   trt-bench's `artifacts/` (without `*.engine`) to `$WORK/trt/`, not into the run directory
-   (kiseki keeps the copy), and its `metrics` read from there; step 6 then ingests that tree,
-   with the experiment's context in a `kiseki.json` in each build directory (the one with
-   `configs.txt`). Kiseki names a build by its engine's hash, so the engines the stage kept in
-   `$WORK/engines/` (same layout as `trt/`) are linked in: ingest hashes them and never copies
-   them. Write the ids it prints into `status.json` as `kiseki`, comma-separated.
+   A tool kiseki has an extractor for (`trt-bench`, `ptv3-inference-benchmarks`) is ingested
+   through its own output tree instead: kiseki does not look inside a directory that has a
+   `kiseki.json`, so the run directory would be read as a generic run, without the grouping,
+   charts and host facts the extractor gives. The stage leaves the tool's tree in
+   `$WORK/artifacts/`, engines included, not in the run directory, and its `metrics` read from
+   there. Step 6 adds the experiment to each run of the tree and pushes it: kiseki holds the
+   copy, skips the engines and names each build by its engine's hash. Write the first id it
+   prints into `status.json` as `kiseki`; the others share its build and its `$EXP` tag.
 
 ```bash
-parent="$(mktemp -d)"
-cp -R "$ROOT/work/$EXP/trt"/. "$parent"/
-cp -Rs "$ROOT/work/$EXP/engines"/. "$parent"/
-find "$parent" -name configs.txt -printf '%h\n' | while read -r build; do
+WORK=$ROOT/work/$EXP
+# configs.txt marks a trt-bench build directory
+find "$WORK/artifacts" -name configs.txt -printf '%h\n' | while read -r build; do
 cat > "$build/kiseki.json" <<EOF
 {"schema": 1, "params": {"experiment": "$EXP", "project": "<project>"},
- "metrics": $(cat "$RUN/metrics.json"),
  "tags": ["<project>", "$EXP"],
  "notes": "see $RUN"}
 EOF
 done
-kiseki ingest "$parent" --keep
-rm -rf "$parent"
+kiseki push "$WORK/artifacts"      # to the inbox as <EXP>_<branch>_<model>_<build time>
+kiseki ingest                      # prints one <tool>/<stamp> per bench
 ```
 
 7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
