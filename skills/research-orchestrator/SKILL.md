@@ -19,7 +19,8 @@ Two rules carry the design:
 ## Read first
 
 ```
-~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles
+~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles, and
+                                           # the facts, prefer, references of every project
 ~/research/<project>/project.toml          # objective, metric, baseline, target
 ~/research/<project>/results.tsv           # the whole experiment log, one row per run
 ~/research/<project>/findings.md           # last entry only, unless deciding about it
@@ -89,8 +90,9 @@ Tie-breakers, in order:
 6. **Simplicity** — at equal performance, the simpler change wins. Deleting code for the same
    result is a good outcome.
 
-`prefer` in `project.toml` orders the work before these tie-breakers do, and its `facts` set the
-cost term. A run that would take days is first cut down to the shortest run that can refute it,
+`prefer` orders the work before these tie-breakers do, and `facts` set the cost term. Both come
+from `env.toml` for every project and from `project.toml` for this one; the project wins where
+they disagree. A run that would take days is first cut down to the shortest run that can refute it,
 with a `progress` rule that ends it early.
 
 Say why you chose it. "It was easy to automate" is not a reason.
