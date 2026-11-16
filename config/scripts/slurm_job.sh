@@ -86,6 +86,10 @@ fi
 LOGIN=${HOST:+$HOST:} # scp and rsync prefix of a path on the login node
 JOBS=${RO_SLURM_JOBS_DIR:-$JOBS}
 [[ $JOBS ]] || { echo "slurm_job.sh: set resources.$RESOURCE.jobs_dir in env.toml (a directory shared by login and compute nodes) or RO_SLURM_JOBS_DIR" >&2; exit 2; }
+[[ $JOBS != "~"* && $WORKDIR != "~"* ]] || {
+  echo "slurm_job.sh: write jobs_dir and WORKDIR without ~, nothing expands it on the cluster" >&2
+  exit 2
+}
 JOBNAME=ro.$RESOURCE.$NAME
 STATE=$WORK/$NAME.jobid
 mkdir -p "$OUT"
