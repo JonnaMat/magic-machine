@@ -7,6 +7,7 @@ One directory per attempt, written by `scripts/run.py` and never edited afterwar
   status.json        progress and final state; the only file status.sh reads
   log                stdout/stderr, appended stage by stage
   metrics.json       the object the spec's `metrics` command printed
+  progress.jsonl     one line per reading of the spec's `progress` command, if it has one
   provenance.json    commit, dirty state, file hashes, versions, GPU
   runner/            run.py, hooks.py and the spec as they were at launch
   <artifacts>        whatever the stages wrote

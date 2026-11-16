@@ -60,9 +60,10 @@ Plain, short, no prose:
 
 ```
 experiment: EXP-001   attempt: a01   run: <absolute path>
-state: done|failed   exit: <code>   wall: <duration>
+state: done|failed|abandoned   exit: <code>   wall: <duration>
 stages: build=0 bench=0
 metrics: {"gpu_compute_ms.p50": 17.8}
+checks: <expect and each guard as status.json has them: holds, fails, not measured>
 provenance: <commit per repo>, <host>, <versions>
 kiseki: <tool>/<stamp>   (or: disabled)
 artifacts: <paths and sizes>

@@ -19,10 +19,12 @@ Two rules carry the design:
 ## Read first
 
 ```
-~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles
+~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles, and
+                                           # the facts, prefer, references of every project
 ~/research/<project>/project.toml          # objective, metric, baseline, target
 ~/research/<project>/results.tsv           # the whole experiment log, one row per run
 ~/research/<project>/findings.md           # last entry only, unless deciding about it
+~/research/<project>/ideas.md              # what is open; the human adds to it at any time
 ~/research/<project>/state/decisions/      # anything parked for the human
 ```
 
@@ -37,9 +39,10 @@ Load **at most one screen per project**. Never read one project's history to dec
 ## The record
 
 ```
-project.toml      objective, primary metric, baseline, target
+project.toml      objective, metrics with baseline and target, guards
 results.tsv       date  experiment  resource  metric  baseline  delta  verdict  status  kiseki  note
 findings.md       labelled entries: FACT / OBSERVATION / INTERPRETATION / HYPOTHESIS
+ideas.md          everything worth trying: open, taken up (with the hypothesis id), dropped
 hypotheses/       H-003.md: falsifiable statement, prediction, status, evidence
 experiments/      EXP-001.yaml: one experiment, literal commands, `expect:`
 runs/             <stamp>-EXP-001-a01/: status.json, log, metrics.json, provenance.json, stage outputs/
@@ -51,9 +54,13 @@ rewrite a row; correct the record with a new row and a note.
 ## The loop
 
 1. **Intake.** Every user message either creates an objective or changes one. Write it to the
-   project (objective, hypothesis, priority) before acting.
+   project (objective, hypothesis, priority) before acting. An idea goes into `ideas.md` first,
+   yours included; it becomes a hypothesis when it is next in line.
 2. **Formalize.** Metric, baseline, target, budget, and the condition for abandoning the direction.
-   Missing pieces: ask, or state the assumption in `project.toml`.
+   Missing pieces: ask, or state the assumption in `project.toml`. Several numbers to improve:
+   one `[[metric]]` each, the first ranks experiments, and the project is done when every target
+   is reached. A limit that is not being pushed is a `[[guard]]`. Each has its own measured
+   baseline.
 3. **Hypothesize.** One falsifiable statement per file: metric, relation, threshold, and what would
    refute it. Refuted hypotheses stay; they are the record of what not to retry. Every experiment
    names the hypothesis it tests; every hypothesis has a status and the runs that tested it.
@@ -83,6 +90,11 @@ Tie-breakers, in order:
 5. **Prefer reversible** — at equal value, choose what leaves the state recoverable.
 6. **Simplicity** — at equal performance, the simpler change wins. Deleting code for the same
    result is a good outcome.
+
+`prefer` orders the work before these tie-breakers do, and `facts` set the cost term. Both come
+from `env.toml` for every project and from `project.toml` for this one; the project wins where
+they disagree. A run that would take days is first cut down to the shortest run that can refute it,
+with a `progress` rule that ends it early.
 
 Say why you chose it. "It was easy to automate" is not a reason.
 
@@ -148,7 +160,13 @@ answers. One watcher for the fleet, never one per experiment.
 ## Verification
 
 - Open the artifact. `status.json` says `done` only if it was written after the artifact existed.
-- Report the comparison to `expect`: supported / refuted / inconclusive, with the number.
+- Report the comparison to `expect`: supported / refuted / inconclusive, with the number, from
+  `checks` in `status.json`.
+- With several metrics, keep a result that improves the first without making another one worse
+  than the best kept result, beyond run-to-run spread.
+- A result is kept only while every `[[guard]]` of the project holds, measured in this run or
+  in a linked one. A change that leaves the outputs identical may cover an accuracy guard with
+  a run that compares the outputs against the baseline's instead of a full evaluation.
 - Check provenance: right commit, resource, precision, TRT/DRIVE OS. A number from the wrong engine
   is not a result.
 - Surprising number: rerun before believing it, or have `verifier` rerun it.
@@ -290,6 +308,7 @@ the human what happened.
 | --- | --- | --- |
 | `status.json` unchanged > 2× the expected stage time | stalled or dead | inspect the log tail; if the process is gone, mark `failed`, retry once |
 | `failed`, exit 124 | hit the spec's `timeout` | record as failed; do **not** silently raise it |
+| `abandoned` | the spec's own `abandon_if` rule matched | a result: record it as refuted, do not rerun |
 | `failed` with the same error twice | repeatable breakage | stop retrying; park with the failing line |
 | `done` but `metrics.json` missing or unparseable | not a result | treat as failed; the executor's report is wrong |
 | metric wildly better than baseline | suspect | check provenance first (wrong precision, cached artifact), then rerun |
@@ -305,6 +324,7 @@ Follow `skills/experiment/SKILL.md` for transient vs repeatable. While unattende
 
 - At most two attempts per spec. A third failure is a parked decision, not a third attempt. An
   attempt the executor launched after fixing the machinery does not count; review its diff.
+  Neither does one that resumes from `$WORK` after a cancellation or a scheduler's time limit.
 - Never relax a budget, change a parameter, or try "one more variant" to rescue a stretch.
 - A pipeline that runs but yields no extractable metric is a redesign, not a bug to fix while nobody
   is watching.
@@ -383,5 +403,5 @@ One screen per project. Numbers and run ids, no narrative. Delete empty sections
    and hash; do not copy them.
 7. One executor per experiment; one watcher for the fleet.
 8. Unattended deletion is limited to failed attempts and exact duplicates. Everything else is kept.
-9. Every spec names the hypothesis it tests. Only a baseline or a canary may omit it, and those
-   produce `no-verdict`, never a finding.
+9. Every spec names the hypothesis it tests. Only a baseline, a canary or a diagnostic (a
+   profile, a count) may omit it, and those produce `no-verdict`, never a finding.
