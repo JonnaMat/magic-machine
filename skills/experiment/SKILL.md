@@ -171,6 +171,31 @@ kiseki ingest "$parent" --keep     # prints <tool>/<stamp>
 rm -rf "$parent"
 ```
 
+   A trt-bench run is ingested through its own `artifacts/` tree, not the run directory: kiseki
+   does not look inside a directory that has a `kiseki.json`, so the run directory would be read
+   as a generic run, without the engine grouping, charts and host facts. The stage rsyncs
+   trt-bench's `artifacts/` (without `*.engine`) to `$RUN/trt/`; step 6 then ingests that tree,
+   with the experiment's context in a `kiseki.json` in each build directory (the one with
+   `configs.txt`). Kiseki names a build by its engine's hash, so the engines the stage kept in
+   `$WORK/engines/` (same layout as `trt/`) are linked in: ingest hashes them and never copies
+   them. Write the ids it prints into `status.json` as `kiseki`, comma-separated.
+
+```bash
+parent="$(mktemp -d)"
+cp -R "$RUN"/trt/. "$parent"/
+cp -Rs "$ROOT/work/$EXP/engines"/. "$parent"/
+find "$parent" -name configs.txt -printf '%h\n' | while read -r build; do
+cat > "$build/kiseki.json" <<EOF
+{"schema": 1, "params": {"experiment": "$EXP", "project": "<project>"},
+ "metrics": $(cat "$RUN/metrics.json"),
+ "tags": ["<project>", "$EXP"],
+ "notes": "see $RUN"}
+EOF
+done
+kiseki ingest "$parent" --keep
+rm -rf "$parent"
+```
+
 7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
 
 ## Record (orchestrator, after verification)
