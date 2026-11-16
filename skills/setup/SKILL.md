@@ -46,7 +46,8 @@ python3 -c 'import yaml'               # scripts/run.py needs PyYAML
   runtime, firmware). Try the usual sources and keep the command that answers: one becomes
   `list_resource_users`, the other `probe_resource`.
 - **Scheduler.** If a host answers `sinfo`: partitions, time limits, GPU types, and the partition
-  the user's own job scripts name.
+  the user's own job scripts name. For the resource's `jobs_dir`, a directory the login node and
+  the compute nodes both mount (`df -PT` on the login node; a per-node `/home` is not one).
 - **Tools.** The git checkouts under the source directory (remote, branch, commit). In each, the
   README, the entry scripts and the outputs of earlier runs give the commands and artifact paths
   the adapters need.
@@ -103,6 +104,9 @@ PY
 kiseki ls --limit 1
 touch ~/research/.write-test && rm ~/research/.write-test
 scripts/status.sh            # must run with zero projects, without error
+# every Slurm resource: the log of a job comes back only when its jobs_dir is shared
+RESOURCE=<resource> WORK=$(mktemp -d) \
+  scripts/slurm_job.sh probe 0 0:02:00 / /tmp/ro-probe -- hostname && cat /tmp/ro-probe/slurm.log
 ```
 
 Record what failed. `ssh` asking for a password, a device that is off, kiseki missing from `PATH`

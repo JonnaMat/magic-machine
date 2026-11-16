@@ -75,6 +75,7 @@ templates/project/         the only thing you copy: `cp -r templates/project ~/r
 scripts/                   this machine's copy of config/scripts/, gitignored; runs use and fix it
 adapters/                  reference cards: known-good command lines per tool
 config/                    env.example.toml (the schema), hooks.example.py (machine-specific steps),
-                           scripts/ (run.py runner, status.sh fleet table and --wait, provenance.sh)
+                           scripts/ (run.py runner, status.sh fleet table and --wait, provenance.sh,
+                           slurm_job.sh for a stage that runs as a Slurm job)
 docs/                      decisions.md: why, and what was rejected
 ```
