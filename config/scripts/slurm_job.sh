@@ -32,7 +32,8 @@
 # Behaviour:
 #   - The job id is kept in $WORK/NAME.jobid: rerunning the stage (an a02 after the runner was
 #     killed, or a resumable stage) waits on a job that is still pending or running instead of
-#     submitting a second one.
+#     submitting a second one. That job's batch script is kept in $WORK/NAME.sbatch: a rerun with
+#     another command still waits, says so, and gets the script the job runs as job.sbatch.
 #   - A poll the cluster does not answer (ssh down, controller busy) is asked again: only squeue
 #     answering that the job left the queue ends the wait.
 #   - The batch script runs under `bash -l` (the login PATH), logs the node and GPUs, then COMMAND.
@@ -92,7 +93,22 @@ JOBS=${RO_SLURM_JOBS_DIR:-$JOBS}
 }
 JOBNAME=ro.$RESOURCE.$NAME
 STATE=$WORK/$NAME.jobid
+SUBMITTED=$WORK/$NAME.sbatch # the batch script of the job in $STATE
 mkdir -p "$OUT"
+{
+  echo '#!/bin/bash -l'
+  [[ -z $PARTITION ]] || echo "#SBATCH -p $PARTITION"
+  echo "#SBATCH -t $TIME"
+  echo "#SBATCH -J $JOBNAME"
+  echo "#SBATCH -o $JOBS/$JOBNAME-%j.log"
+  for flag in "${FLAGS[@]}"; do echo "#SBATCH $flag"; done
+  echo 'set -euo pipefail'
+  echo "cd $(printf %q "$WORKDIR")"
+  echo 'echo "job $SLURM_JOB_ID node ${SLURMD_NODENAME:-$(hostname)} gpus ${CUDA_VISIBLE_DEVICES:-none}"'
+  echo 'command -v nvidia-smi > /dev/null && nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader || true'
+  printf '%q ' "$@"
+  echo
+} > "$OUT/job.sbatch"
 
 # Print the job's squeue state, nothing once it left the queue; fail when there was no answer.
 print_queue_state() {
@@ -123,21 +139,11 @@ if [[ -f $STATE ]]; then
 fi
 if [[ -n $JOB ]]; then
   echo "slurm_job.sh: resuming wait on job $JOB"
+  if ! cmp -s "$OUT/job.sbatch" "$SUBMITTED"; then
+    echo "slurm_job.sh: job $JOB was submitted with another command; job.sbatch is the one it runs" >&2
+    cp "$SUBMITTED" "$OUT/job.sbatch"
+  fi
 else
-  {
-    echo '#!/bin/bash -l'
-    [[ -z $PARTITION ]] || echo "#SBATCH -p $PARTITION"
-    echo "#SBATCH -t $TIME"
-    echo "#SBATCH -J $JOBNAME"
-    echo "#SBATCH -o $JOBS/$JOBNAME-%j.log"
-    for flag in "${FLAGS[@]}"; do echo "#SBATCH $flag"; done
-    echo 'set -euo pipefail'
-    echo "cd $(printf %q "$WORKDIR")"
-    echo 'echo "job $SLURM_JOB_ID node ${SLURMD_NODENAME:-$(hostname)} gpus ${CUDA_VISIBLE_DEVICES:-none}"'
-    echo 'command -v nvidia-smi > /dev/null && nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader || true'
-    printf '%q ' "$@"
-    echo
-  } > "$OUT/job.sbatch"
   remote=$JOBS/$JOBNAME.$$.sbatch
   run_on_login "mkdir -p $(printf %q "$JOBS")"
   scp -q "$OUT/job.sbatch" "$LOGIN$remote"
@@ -149,6 +155,7 @@ else
     exit 1
   fi
   run_on_login "mv $(printf %q "$remote") $(printf %q "$JOBS/$JOBNAME-$JOB.sbatch")"
+  cp "$OUT/job.sbatch" "$SUBMITTED"
   echo "$JOB" > "$STATE"
   echo "slurm_job.sh: submitted job $JOB ($JOBNAME, $GPUS GPU, $TIME)"
 fi
@@ -173,5 +180,5 @@ IFS='|' read -r st ex el <<< "$acct" || true
 printf '{"job": %s, "state": "%s", "exit": "%s", "elapsed": "%s", "log": "%s"}\n' \
   "$JOB" "${st:-UNKNOWN}" "${ex:-}" "${el:-}" "$JOBS/$JOBNAME-$JOB.log" > "$OUT/job.json"
 cat "$OUT/job.json"
-rm -f "$STATE"
+rm -f "$STATE" "$SUBMITTED"
 [[ ${st:-} == COMPLETED && ${ex:-} == 0:0 ]]
