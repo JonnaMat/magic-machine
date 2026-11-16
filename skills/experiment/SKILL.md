@@ -22,9 +22,14 @@ kind: benchmark                 # benchmark | training | export | analysis | sys
 resource: thor-1                # a name from env.toml
 parents: [EXP-000]              # optional lineage
 expect: {metric: gpu_compute_ms.p50, relation: "<=", value: 18.0}
+provenance: {repos: [~/src/trt-bench]}   # git state recorded in provenance.json
 
 # Optional kill switch for a hung command, not a budget.
 # timeout: 45m
+
+# The same pipeline at its smallest size; `run.py --smoke` runs it first, 5-minute limit.
+smoke: |
+  cd ~/src/trt-bench && ./bench.sh --config ptv3 --level min --out "$RUN/smoke"
 stages:
   - name: build
     run: |
@@ -43,11 +48,17 @@ stages:
 ```
 
 The command lines above are shaped like the real ones; the real ones come from `adapters/<tool>.md`.
-A stage may reference only `$RUN`, `$EXP`, `$RESOURCE`, `$ATTEMPT` — the executor exports those.
+A stage may reference only `$RUN`, `$EXP`, `$RESOURCE`, `$ATTEMPT` — the runner exports those.
 
 Rules:
 
 - **Literal commands.** No placeholders, no "adapt as needed". The executor runs them verbatim.
+- **`smoke` is required when the stages are expected to take more than ten minutes.** It is the
+  same commands at their smallest size (two steps, one batch, the lowest level) and proves config,
+  paths, dependencies and device access. It runs only when the launch asks for it (`--smoke`):
+  the first time a branch, a tool or a resource is used, and whenever something it depends on
+  changed — not on every run. A failure ends the run as `failed` at stage `smoke`, before
+  anything expensive starts.
 - **`metrics` prints one JSON object of scalar numbers.** It runs after the stage succeeds, with the
   run directory as its working directory, so it can read what the stage left under `$RUN`. Keys
   use dots: `latency_ms.p50`, `map`, `peak_vram_gb`.
@@ -62,32 +73,24 @@ Rules:
 
 ## Execute (executor)
 
-Work in this order. Do not improvise commands; if a command is wrong, stop and report it.
+One command launches the run. It returns at once with the run directory; the stages run in a
+detached process that outlives this session:
 
 ```bash
-ROOT=~/research/<project>                  # env.toml: paths.projects
-STATE="${RO_PROJECTS:-$HOME/research}/.state/resources"
-EXP=EXP-001
-RESOURCE=thor-1
-ATTEMPT=a01
-STAMP=$(date +%Y-%m-%dT%H-%M)
-RUN="$ROOT/runs/${STAMP}-${EXP}-${ATTEMPT}"
-export RUN EXP RESOURCE ATTEMPT            # the only variables a stage command may use
-
-# 1. claim the resource (atomic; fails loudly if busy)
-mkdir -p "$STATE"
-if ! mkdir "$STATE/$RESOURCE" 2>/dev/null; then
-  echo "BUSY: $RESOURCE held by $(cat "$STATE/$RESOURCE/holder" 2>/dev/null)"; exit 3
-fi
-printf 'exp=%s run=%s host=%s pid=%s at=%s\n' "$EXP" "$RUN" "$(hostname)" "$$" "$(date -Is)" \
-  > "$STATE/$RESOURCE/holder"
-
-# 2. claim the run directory (mkdir is the lock)
-mkdir "$RUN" || { echo "RUN EXISTS: $RUN"; rmdir "$STATE/$RESOURCE"; exit 4; }
+scripts/run.py ~/research/<project>/experiments/EXP-001.yaml        # a retry adds: a02
+scripts/run.py ~/research/<project>/experiments/EXP-001.yaml --smoke        # smoke first
 ```
 
-3. Write `status.json` before the first stage, state `running`, `attempt: a01`. It is the only
-   progress signal anyone else can see, so keep it exact:
+Exit 3 means the resource is claimed or in use (the holder is printed); exit 4 means the run
+directory exists. Do not improvise commands; if a command is wrong, stop and report it.
+
+What the runner does, in order:
+
+1. Claims the resource (`mkdir <projects>/.state/resources/<resource>`, atomic), then asks
+   `hooks.py` (next to `env.toml`) what else is using it and which versions it runs.
+2. Creates `runs/<stamp>-<EXP>-<attempt>/`, copies `run.py`, `hooks.py` and the spec into its
+   `runner/` as they were at launch, and writes `status.json`, state `running`. It is the only
+   progress signal anyone else can see:
 
 ```json
 {
@@ -99,21 +102,34 @@ mkdir "$RUN" || { echo "RUN EXISTS: $RUN"; rmdir "$STATE/$RESOURCE"; exit 4; }
 }
 ```
 
-   `state` is one of `running | done | failed`; `metrics` holds the parsed object once step 5 runs;
-   `kiseki` holds the id from step 8. `scripts/status.sh` reads exactly these keys and tolerates
-   nothing else — no other file is consulted to answer "what is running".
-4. For each stage in order: write the stage name into `status.json`, run the command with output to
-   `$RUN/log`, from the run directory. If the spec sets `timeout`, wrap the command
-   (`timeout <timeout> sh -c '<command>'`; exit 124 = killed). On failure: `state: failed`, keep the
-   log, release the claim, stop.
-5. Run `metrics` with `$RUN` as the working directory, save stdout to `$RUN/metrics.json`, verify it
-   parses as a JSON object of numbers.
-6. `scripts/provenance.sh "$RUN" <repos from provenance.repos>` writes `$RUN/provenance.json`.
-7. Check every `artifacts` glob resolves to at least one file. An empty glob is a failed stage, even
-   if the command exited 0. Leave the files where the stage wrote them (under `$RUN`).
-8. Ingest into kiseki (skip if `env.toml: kiseki.enabled` is false):
+   `state` is one of `running | done | failed`. While a stage runs, `updated` moves every minute;
+   a `running` run whose `updated` stands still has lost its runner. `scripts/status.sh` reads
+   exactly these keys and tolerates nothing else — no other file is consulted to answer "what is
+   running".
+3. Writes `provenance.json`: `scripts/provenance.sh` over the spec's `provenance.repos`, plus the
+   versions from `hooks.py` under `resource`.
+4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
+   there. Then runs each stage with `bash -c` from the run directory, output appended to
+   `$RUN/log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's
+   `artifacts` globs — an empty glob is a failed stage, even if the command exited 0 — and runs
+   its `metrics`.
+5. Writes `metrics.json` and the final `status.json` (`done`, or `failed` with `exit` and
+   `failure`) and releases the claim, also when a stage fails or the runner is killed.
+
+Wait for the end with `scripts/status.sh --wait`: it blocks until a run changes state or stalls,
+then prints the table. If your shell tool has a time limit, wrap it (`timeout 9m ...`, exit 124 =
+still running) and repeat. The run does not need you: if you must stop before it ends, report the
+run path and `state: running`.
+
+Once the run is `done`:
+
+6. Ingest into kiseki (skip if `env.toml: kiseki.enabled` is false) and write the returned id into
+   `status.json` as `kiseki`:
 
 ```bash
+RUN=<the directory run.py printed>
+ROOT=$(dirname "$(dirname "$RUN")")
+EXP=EXP-001
 tool=trt-bench                     # from the adapter/tool that produced the run
 name="$(basename "$ROOT")_${EXP}_$(basename "$RUN" | cut -c1-16)"
 parent="$(mktemp -d)"; stage="$parent/$name"; mkdir -p "$stage"
@@ -130,12 +146,7 @@ kiseki ingest "$parent" --keep     # prints <tool>/<stamp>
 rm -rf "$parent"
 ```
 
-9. Write `status.json` state `done`, `exit: 0`, `kiseki: "<id>"`, `updated`.
-10. Release the resource: `rm -rf "$STATE/$RESOURCE"`.
-11. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
-
-`status.json` is the only progress signal the orchestrator and watcher read. Update it at every
-stage boundary and before any long command. If you cannot update it, you are not running.
+7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
 
 ## Record (orchestrator, after verification)
 
@@ -165,8 +176,11 @@ with the run id. Update the hypothesis status.
 
 - Transient (OOM flake, node failure, ssh drop, device reboot): retry once, new run directory
   (`-a02`), same spec.
-- Repeatable (wrong command, missing dependency, bad config): **do not retry**. Report the failing
-  line and the last 30 log lines to the orchestrator; the spec or the environment needs a change.
+- Repeatable, the machinery is broken (the runner, `hooks.py`, a script the spec calls, a missing
+  dependency or path): the executor fixes it, reports the diff and launches the next attempt; two
+  fixes at most.
+- Repeatable, the spec is wrong (a command, a config, a parameter): **do not retry**. Report the
+  failing line and the last 30 log lines to the orchestrator; the spec needs a change.
 - Timeout: killed at `timeout` → `state: failed`, exit 124, no metrics. Report it as such.
 - Never quietly relax a limit, change a parameter, or run "just one more" variant. That is a new
   experiment and the orchestrator's decision.
