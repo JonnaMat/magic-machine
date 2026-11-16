@@ -112,11 +112,11 @@ else
   remote=$JOBS/$JOBNAME.$$.sbatch
   ssh_ "mkdir -p $(printf %q "$JOBS")"
   scp -q "$OUT/job.sbatch" "$HOST:$remote"
-  JOB=$(ssh_ "sbatch --parsable $(printf %q "$remote")" 2>&1) || true
+  JOB=$(ssh_ "sbatch --parsable $(printf %q "$remote")" 2> "$OUT/sbatch.err") || true
   JOB=${JOB%%;*}
   if [[ ! $JOB =~ ^[0-9]+$ ]]; then
     ssh_ "rm -f $(printf %q "$remote")" || true
-    echo "slurm_job.sh: sbatch failed: $JOB" >&2
+    echo "slurm_job.sh: sbatch failed: $JOB $(< "$OUT/sbatch.err")" >&2
     exit 1
   fi
   ssh_ "mv $(printf %q "$remote") $(printf %q "$JOBS/$JOBNAME-$JOB.sbatch")"
