@@ -69,6 +69,7 @@ kiseki: <tool>/<stamp>   (or: disabled)
 artifacts: <paths and sizes>
 failure: <failing stage, failing line, last 30 log lines>   (only if failed)
 fixes: <file, why in one line, the diff>   (only if you fixed something)
+learned: <what you found out about a host, a tool or the environment that will hold next time>
 ```
 
 If the spec could not be run at all, say why in one sentence and stop. A blocked executor that

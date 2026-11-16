@@ -14,8 +14,10 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 
 - Read the existing files first. They are the starting point: probe again, and ask only where a
   probe contradicts them or something is new.
-- Change them in place and show the diff before you write. Never copy an example over an existing
-  file, and never replace an implemented `hooks.py`.
+- `env.toml` is the human's once it exists: never write it. Show each change as the lines to add
+  or replace, and let them apply it.
+- Change `hooks.py` and adapters in place and show the diff before you write. Never copy an
+  example over an existing file, and never replace an implemented `hooks.py`.
 - Keep what the human told an earlier run (`invalid_run` entries, caps, `facts`) until they take it
   back. An entry you cannot trace to the human is a question to them, not a deletion.
 - Create no new project, and repeat the smoke test only for a resource or tool that changed.
@@ -64,9 +66,10 @@ what is left:
 
 ## 2. Write the config
 
-Target: `~/.config/research-orchestrator/env.toml` (honour `$RO_ENV` if set). On a first run, copy
-`config/env.example.toml` and delete everything that is not true for this machine — the file is the
-schema, so there is no example here to drift from it.
+Target: `~/.config/research-orchestrator/env.toml` (honour `$RO_ENV` if set). Only on a first run,
+once the human has confirmed the draft: copy `config/env.example.toml` and delete everything that
+is not true for this machine — the file is the schema, so there is no example here to drift from
+it.
 
 Keep it short. If a value is unknown, leave it at its `-1` / empty default and list it as an open
 question — do not invent a plausible value that will be trusted later. `invalid_run` holds the
@@ -78,8 +81,9 @@ unknown resource raises. `scripts/run.py` calls both before every launch and ref
 while one still raises `NotImplementedError`.
 
 Propose the permissions the unattended session needs — the repo's scripts, ssh to the hosts in
-`env.toml`, the tool repos, writes under the projects root — and a deny for `git push`. Write
-them to the runtime's settings only on a yes.
+`env.toml`, the tool repos, writes under the projects root — and a deny for `git push` and for
+edits of `env.toml` (Claude Code: `Edit(<absolute path of env.toml>)`). Write them to the
+runtime's settings only on a yes.
 
 ## 3. Verify with commands, not with assumptions
 
@@ -135,8 +139,8 @@ where the next session finds the command it is allowed to put in a spec.
 
 ## 6. Finish
 
-- Write `~/research/<project>/notes/env-notes.md`: quirks, credential location, clock/thermal rules,
-  gotchas — anything a future session would otherwise rediscover the hard way.
+- Write what a future session would otherwise rediscover the hard way — quirks, where credentials
+  live, gotchas — into `~/research/facts.md`, one dated line each.
 - Write the file the runtime loads at session start into the projects root (Claude Code:
   `CLAUDE.md` with the one line `@<repo>/skills/research-orchestrator/SKILL.md`) and start the session there, so a restarted
   session re-enters the protocol without the human.
