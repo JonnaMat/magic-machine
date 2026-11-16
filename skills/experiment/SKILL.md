@@ -42,16 +42,17 @@ smoke: |
 stages:
   - name: build
     run: |
-      cd ~/src/trt-bench && ./build.sh --config ptv3 --precision int4_awq --out "$RUN/build"
-    artifacts: ["build/build.log"]
+      cd ~/src/trt-bench && ./build.sh --config ptv3 --precision int4_awq --out "$WORK/artifacts/build"
+    artifacts: ["$WORK/artifacts/build/build.log"]
   - name: bench
     run: |
-      cd ~/src/trt-bench && ./bench.sh --config ptv3 --level opt --engine "$RUN"/build/*.engine --out "$RUN/bench"
-    artifacts: ["bench/bench.log", "bench/*.times.json"]
+      cd ~/src/trt-bench && ./bench.sh --config ptv3 --level opt \
+        --engine "$WORK"/artifacts/build/*.engine --out "$WORK/artifacts/build/bench"
+    artifacts: ["$WORK/artifacts/build/bench/bench.log", "$WORK/artifacts/build/bench/*.times.json"]
     metrics: |
-      python3 - <<'PY'
+      cd "$WORK/artifacts/build/bench" && python3 - <<'PY'
       import json, glob, statistics
-      rows = json.load(open(sorted(glob.glob("bench/*.times.json"))[-1]))
+      rows = json.load(open(sorted(glob.glob("*.times.json"))[-1]))
       print(json.dumps({"gpu_compute_ms.p50": statistics.median(r["computeMs"] for r in rows)}))
       PY
 ```
@@ -72,9 +73,10 @@ Rules:
 - **`metrics` prints one JSON object of scalar numbers.** It runs after the stage succeeds, with the
   run directory as its working directory, so it can read what the stage left under `$RUN`. Keys
   use dots: `latency_ms.p50`, `map`, `peak_vram_gb`.
-- **`artifacts` are globs** that must resolve to at least one file after the stage, or the stage
-  failed. Small files only: engines, checkpoints and datasets stay where they are and are referenced
-  by path and hash in the note.
+- **`artifacts` are globs**, relative to the run directory or under `$WORK`, that must resolve to
+  at least one file after the stage, or the stage failed. The run directory holds small files
+  only: a tool's own output tree goes to `$WORK/artifacts/` (step 6 hands it to kiseki), and
+  engines, checkpoints and datasets stay where they are, referenced by path and hash in the note.
 - **`expect` is required for anything called an experiment.** Relation is one of `< <= > >= == !=`.
   A run without it (baseline, canary, diagnostic) cannot produce a verdict.
 - **`guards` are what a result must also meet**: another operating point that must not get

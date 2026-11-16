@@ -22,6 +22,7 @@ import os
 import shutil
 import signal
 import socket
+import string
 import subprocess
 import sys
 import time
@@ -218,7 +219,8 @@ class Run:
             if code:
                 return code, f"stage {name}: exit {code}"
             for pattern in stage.get("artifacts", []):
-                if not glob.glob(str(self.directory / pattern)):
+                expanded = string.Template(pattern).safe_substitute(self.environment)
+                if not glob.glob(str(self.directory / expanded)):
                     return 1, f"stage {name}: no file matches artifact {pattern}"
             if stage.get("metrics"):
                 parsed = self.read_metrics(stage["metrics"])
