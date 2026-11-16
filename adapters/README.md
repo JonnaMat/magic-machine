@@ -15,6 +15,9 @@ adapters/
   autoware-ml.md
 ```
 
+Your adapters stay on your machine: `.gitignore` keeps everything in this folder out of git
+except this file and the template.
+
 ## Rules
 
 - **Written from a run, not from documentation.** Every command in an adapter must have been
