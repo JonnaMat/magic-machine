@@ -1,3 +1,9 @@
+# hypotheses/
+
+One file per hypothesis: `H-001.md`, `H-002.md`, … in this shape. Refuted ones stay: they are the
+record of what not to retry.
+
+```markdown
 # H-001 — <short title>
 
 **Statement.** <One falsifiable sentence with a number and a relation.>
@@ -15,3 +21,4 @@
 | --- | --- | --- | --- | --- |
 
 **If refuted.** <What that rules out, and what it points to instead.>
+```
