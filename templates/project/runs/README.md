@@ -1,6 +1,6 @@
 # runs/
 
-One directory per attempt, written by the executor and never edited afterwards:
+One directory per attempt, written by `scripts/run.py` and never edited afterwards:
 
 ```
 2026-11-16T03-12-EXP-007-a01/
@@ -8,6 +8,7 @@ One directory per attempt, written by the executor and never edited afterwards:
   log                stdout/stderr, appended stage by stage
   metrics.json       the object the spec's `metrics` command printed
   provenance.json    commit, dirty state, file hashes, versions, GPU
+  runner/            run.py, hooks.py and the spec as they were at launch
   <artifacts>        whatever the stages wrote
 ```
 

@@ -9,6 +9,14 @@ not comparable.
 
 Each entry: what it does, the exact line, what it writes.
 
+### Smoke
+
+The smallest invocation that still loads the config, the data and the device; under 5 minutes.
+
+```bash
+cd ~/src/<tool> && <literal command>
+```
+
 ### Build
 
 ```bash

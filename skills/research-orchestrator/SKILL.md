@@ -130,7 +130,7 @@ FORBIDDEN   no spec edits, no new experiments, no interpretation, no commits, no
 
 | Role | Use for |
 | --- | --- |
-| `executor` | claim, run one spec verbatim, collect artifacts, write metrics and status |
+| `executor` | launch one spec through `scripts/run.py`, wait, ingest, report; fix broken machinery |
 | `verifier` | independently re-read a headline number; must not be the author |
 | `watcher` | poll the fleet and report transitions; cheapest model available |
 | `designer` | turn one hypothesis into 2–4 costed competing specs (only when you would otherwise guess) |
@@ -174,6 +174,11 @@ failure, ingesting into kiseki, editing the project's own files.
 **Ask first:** flashing/rebooting a device or changing firmware/DRIVE OS; changes to shared code or
 anything on the main branch; another person's jobs or shared infrastructure; deleting anything an
 experiment, finding or decision references.
+
+**Never, unless the human types it in this session:** `git push`, or a commit on a repository's
+default branch. Code experiments commit in a worktree of the tool's repo, on a branch named as
+that repo names its own: `exp/<topic>` for an experiment, `feat/<topic>` or `fix/<topic>` for a
+change meant to stay. The human reviews and pushes.
 
 When blocked, **park it** and keep working:
 
@@ -254,9 +259,21 @@ while not stop():
 - **Write as you go.** `results.tsv`, `findings.md` and `hypotheses/` are updated after each run,
   not reconstructed afterwards.
 
-### Watcher
+### Waking up
 
-One watcher for the fleet, cheapest model in `env.toml: models.watcher`.
+Runs are detached (`scripts/run.py`): nothing in this session keeps them alive, and nothing in it
+notices when they end. After every dispatch, start one
+
+```bash
+scripts/status.sh --wait     # blocks until a run changes state or stalls, then prints the table
+```
+
+as a background command of the kind the runtime calls you back for when it exits (Claude Code:
+Bash with `run_in_background`). When it returns: verify, record, dispatch, start it again. Never
+end a turn with a run in flight and no waiter.
+
+Only where the runtime has no such callback, use a `watcher` agent instead: one for the fleet,
+cheapest model in `env.toml: models.watcher`.
 
 - Every 10–15 minutes, one `scripts/status.sh --json` call, nothing else.
 - Report only transitions and anomalies: started, finished, failed, stalled, artifact missing.
@@ -277,7 +294,7 @@ the human what happened.
 | `done` but `metrics.json` missing or unparseable | not a result | treat as failed; the executor's report is wrong |
 | metric wildly better than baseline | suspect | check provenance first (wrong precision, cached artifact), then rerun |
 | metric identical to 4 significant figures | suspect | same check; a real gain rarely reproduces exactly |
-| claim held by a dead pid | crashed executor | release it, note it, retry |
+| claim held by a dead pid | the runner died | release it, note it, retry |
 | device busy with someone else's work | invalid benchmark | wait or switch resource; never measure through contention |
 
 A surprising number is a suspicion, not a finding.
@@ -286,7 +303,8 @@ A surprising number is a suspicion, not a finding.
 
 Follow `skills/experiment/SKILL.md` for transient vs repeatable. While unattended the extra rules are:
 
-- At most two attempts per spec. A third failure is a parked decision, not a third attempt.
+- At most two attempts per spec. A third failure is a parked decision, not a third attempt. An
+  attempt the executor launched after fixing the machinery does not count; review its diff.
 - Never relax a budget, change a parameter, or try "one more variant" to rescue a stretch.
 - A pipeline that runs but yields no extractable metric is a redesign, not a bug to fix while nobody
   is watching.
@@ -356,8 +374,8 @@ One screen per project. Numbers and run ids, no narrative. Delete empty sections
 ## Hard rules
 
 1. No command outside the experiment spec, except read-only inspection.
-2. Claim the resource and create the run directory **before** launch. If the claim fails, do not
-   launch; report the holder.
+2. Launch only through `scripts/run.py`: it claims the resource and the run directory before the
+   first stage. If it answers BUSY, do not launch; report the holder.
 3. Never edit an experiment spec after its first run. A changed design is a new ID.
 4. Never report a number you did not read from an artifact.
 5. Write only inside the project, the run directory, `~/research/.state/`, kiseki, and `/tmp`.

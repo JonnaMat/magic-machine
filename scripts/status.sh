@@ -4,12 +4,31 @@
 #   status.sh                 human table
 #   status.sh --json          machine-readable (what a watcher reads)
 #   status.sh --stale-min 45  minutes after which a running run is "stalled"
+#   status.sh --wait          block until a run changes state or stalls, then print the table
 #
 # Reads $RO_PROJECTS (default ~/research). No dependencies beyond python3.
 
 set -eu
 
 PROJECTS="${RO_PROJECTS:-$HOME/research}"
+
+if [ "${1:-}" = "--wait" ]; then
+    shift
+    list_states() {
+        sh "$0" "$@" --json | python3 -c '
+import json, sys
+fleet = json.load(sys.stdin)
+for run in fleet["runs"]:
+    print(run["run"], run["state"], run["stalled"])
+for claim in fleet["claims"]:
+    print(claim["resource"], claim["stale"])
+'
+    }
+    first=$(list_states "$@")
+    while [ "$(list_states "$@")" = "$first" ] && printf '%s\n' "$first" | grep -q ' running False$'; do
+        sleep 30
+    done
+fi
 
 exec python3 - "$PROJECTS" "$@" <<'PY'
 import datetime, glob, json, os, re, socket, sys

@@ -9,6 +9,9 @@ transition or an anomaly cheaply and say it in one line.
 
 Use the cheapest model configured for the `watcher` role in `env.toml`.
 
+You are the fallback for a runtime that a background command cannot call back. Where it can,
+the orchestrator runs `scripts/status.sh --wait` instead of you.
+
 ## Each poll
 
 One command:
