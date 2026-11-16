@@ -16,7 +16,8 @@
 #
 # Taken from env.toml (RO_ENV, default ~/.config/research-orchestrator/env.toml) for $RESOURCE,
 # which run.py exports:
-#   resources.<RESOURCE>.host       -> hosts.<host>.ssh, the login node to ssh to
+#   resources.<RESOURCE>.host       -> hosts.<host>.ssh, the login node to ssh to; a host with
+#                                      `local = true` is this machine, and nothing goes over ssh
 #   resources.<RESOURCE>.partition  -> sbatch -p
 #   resources.<RESOURCE>.jobs_dir   -> where batch scripts and logs live on the cluster; must be
 #                                      on a filesystem the compute nodes share with the login node
@@ -46,13 +47,14 @@ shift 5
 (($#)) || { echo "slurm_job.sh: no command" >&2; exit 2; }
 : "${RESOURCE:?RESOURCE unset (run.py sets it)}" "${WORK:?WORK unset (run.py sets it)}"
 
-read_env() {  # print host, partition, jobs_dir, then one sbatch flag per line
+read_env() {  # print ssh host (empty: local), partition, jobs_dir, then one sbatch flag per line
   python3 - "$RESOURCE" <<'PY'
 import os, sys, tomllib
 env = tomllib.load(open(os.path.expanduser(
     os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml"), "rb"))
 res = env["resources"][sys.argv[1]]
-print(env["hosts"][res["host"]]["ssh"])
+host = env["hosts"][res["host"]]
+print("" if host.get("local") else host["ssh"])
 print(res.get("partition", ""))
 print(res.get("jobs_dir", ""))
 for flag in res.get("sbatch", []):
@@ -62,7 +64,12 @@ PY
 mapfile -t cfg < <(read_env)
 HOST=${cfg[0]} PARTITION=${cfg[1]} JOBS=${cfg[2]}
 EXTRA=("${cfg[@]:3}")
-ssh_() { ssh -o BatchMode=yes "$HOST" "$@"; }
+if [[ -n $HOST ]]; then
+  run_on_login() { ssh -o BatchMode=yes "$HOST" "$@"; }
+else
+  run_on_login() { bash -c "$*"; }
+fi
+LOGIN=${HOST:+$HOST:} # scp and rsync prefix of a path on the login node
 JOBS=${RO_SLURM_JOBS_DIR:-$JOBS}
 [[ $JOBS ]] || { echo "slurm_job.sh: set resources.$RESOURCE.jobs_dir in env.toml (a directory shared by login and compute nodes) or RO_SLURM_JOBS_DIR" >&2; exit 2; }
 JOBNAME=ro-$RESOURCE-$NAME
@@ -72,7 +79,7 @@ mkdir -p "$OUT"
 # Print the job's squeue state, nothing once it left the queue; fail when there was no answer.
 print_queue_state() {
   local state
-  if state=$(ssh_ "squeue -h -j $1 -o %T" 2> "$OUT/squeue.err"); then
+  if state=$(run_on_login "squeue -h -j $1 -o %T" 2> "$OUT/squeue.err"); then
     echo "$state"
   else
     grep -q "Invalid job id" "$OUT/squeue.err" # a finished job the controller has dropped
@@ -110,20 +117,20 @@ else
     echo
   } > "$OUT/job.sbatch"
   remote=$JOBS/$JOBNAME.$$.sbatch
-  ssh_ "mkdir -p $(printf %q "$JOBS")"
-  scp -q "$OUT/job.sbatch" "$HOST:$remote"
-  JOB=$(ssh_ "sbatch --parsable $(printf %q "$remote")" 2> "$OUT/sbatch.err") || true
+  run_on_login "mkdir -p $(printf %q "$JOBS")"
+  scp -q "$OUT/job.sbatch" "$LOGIN$remote"
+  JOB=$(run_on_login "sbatch --parsable $(printf %q "$remote")" 2> "$OUT/sbatch.err") || true
   JOB=${JOB%%;*}
   if [[ ! $JOB =~ ^[0-9]+$ ]]; then
-    ssh_ "rm -f $(printf %q "$remote")" || true
+    run_on_login "rm -f $(printf %q "$remote")" || true
     echo "slurm_job.sh: sbatch failed: $JOB $(< "$OUT/sbatch.err")" >&2
     exit 1
   fi
-  ssh_ "mv $(printf %q "$remote") $(printf %q "$JOBS/$JOBNAME-$JOB.sbatch")"
+  run_on_login "mv $(printf %q "$remote") $(printf %q "$JOBS/$JOBNAME-$JOB.sbatch")"
   echo "$JOB" > "$STATE"
   echo "slurm_job.sh: submitted job $JOB ($JOBNAME, $GPUS GPU, $TIME)"
 fi
-trap 'ssh_ scancel "$JOB"; echo "slurm_job.sh: cancelled $JOB" >&2' TERM INT
+trap 'run_on_login scancel "$JOB"; echo "slurm_job.sh: cancelled $JOB" >&2' TERM INT
 
 while true; do
   if state=$(print_queue_state "$JOB"); then
@@ -136,9 +143,9 @@ while true; do
 done
 trap - TERM INT
 
-rsync -a "$HOST:$JOBS/$JOBNAME-$JOB.log" "$OUT/slurm.log" 2> /dev/null || true
-acct=$(ssh_ "sacct -j $JOB -X -n -P -o State,ExitCode,Elapsed" 2> /dev/null | tr '|' ' ' || true)
-[[ -n $acct ]] || acct=$(ssh_ "scontrol show job -o $JOB" 2> /dev/null \
+rsync -a "$LOGIN$JOBS/$JOBNAME-$JOB.log" "$OUT/slurm.log" 2> /dev/null || true
+acct=$(run_on_login "sacct -j $JOB -X -n -P -o State,ExitCode,Elapsed" 2> /dev/null | tr '|' ' ' || true)
+[[ -n $acct ]] || acct=$(run_on_login "scontrol show job -o $JOB" 2> /dev/null \
   | sed -nE 's/.*JobState=([^ ]+).* ExitCode=([^ ]+).* RunTime=([^ ]+).*/\1 \2 \3/p' || true)
 read -r st ex el <<< "$acct" || true
 printf '{"job": %s, "state": "%s", "exit": "%s", "elapsed": "%s", "log": "%s"}\n' \
