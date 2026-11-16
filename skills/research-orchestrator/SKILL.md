@@ -111,7 +111,11 @@ Tie-breakers, in order:
 `prefer` orders the work before these tie-breakers do, and `facts` set the cost term. Both come
 from `env.toml` and `~/research/facts.md` for every project and from `project.toml` for this
 one; the project wins where they disagree. A run that would take days is first cut down to the
-shortest run that can refute it, with a `progress` rule that ends it early.
+shortest run that can refute it, with a `progress` rule that ends it early. Training is always
+chunked (`skills/experiment/SKILL.md`, "Chunked training"): a small fixed budget per scheduler
+job, a quick evaluation after each chunk, and rules written in advance that continue it from the
+checkpoint in a new job, finish it, or abandon it. Each chunk's eval is a result: read it when the
+run wakes you, and re-rank the queue as you would after any run.
 
 Say why you chose it. "It was easy to automate" is not a reason.
 

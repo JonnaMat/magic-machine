@@ -36,6 +36,18 @@ provenance: {repos: [~/src/trt-bench]}   # git state recorded in provenance.json
 #   abandon_if:
 #     - {metric: miou, relation: "<", value: 0.35, from: {metric: step, value: 5000}}
 
+# Training measured in hours or days: a chunked stage (see "Chunked training" below).
+#  - name: train
+#    run: |    # one bounded chunk, e.g. one Slurm job of 2000 steps that resumes from $WORK
+#      ~/src/<tool>/train.sh --resume-from-latest "$WORK/ckpt" --until-step $((CHUNK * 2000))
+#    chunks:
+#      max: 20                                   # over all attempts
+#      timeout: 3h                               # per chunk; over it is a crash, as any timeout
+#      eval: python3 ~/src/<tool>/tools/quick_eval.py "$WORK/ckpt/last.ckpt"   # {"step": .., "miou": ..}
+#      done_if: [{metric: step, relation: ">=", value: 40000}]
+#      abandon_if:
+#        - {metric: miou, relation: "<", value: 0.6, from: {metric: step, value: 6000}}
+
 # The same pipeline at its smallest size; `run.py --smoke` runs it first, 5-minute limit.
 smoke: |
   cd ~/src/trt-bench && ./bench.sh --config ptv3 --level min --out "$RUN/smoke"
@@ -92,9 +104,42 @@ Rules:
   `abandon_if` rule that matches, from its `from` point on, ends the run as `abandoned`. Write
   the rule before the run: it is `expect` for a run not worth finishing. A stage that submits
   to a scheduler cancels its job when it is terminated.
+- **Training is chunked.** A stage that trains for longer than one scheduler job (or longer
+  than you would wait before looking at a number) is a `chunks:` stage, after the loop of
+  autoresearch (github.com/karpathy/autoresearch): a small fixed budget, evaluate, decide. See
+  "Chunked training".
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
   that tests nothing in particular is a way of avoiding a decision.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
+
+## Chunked training
+
+The usual shape of every training or fine-tune stage: train a small fixed budget, evaluate,
+then continue in a new job from the checkpoint or end the run. Nothing is lost when a job is
+cancelled, preempted or out of time, and a direction that is not working costs one chunk, not
+a week.
+
+- **`run` trains one chunk and exits 0.** It resumes from the newest checkpoint under `$WORK`
+  when there is one (a fresh start otherwise) and stops at a bound computed from `$CHUNK`
+  (1, 2, ...), e.g. an absolute step `$CHUNK * N`. On a scheduler it is one job per chunk
+  (`gw_job.sh`-style helpers wait for it). The training must write that checkpoint at the
+  chunk's end; most trainers only write on validation or epoch end by default — set a step
+  interval that divides the chunk.
+- **`eval` runs after every chunk** and prints one JSON object of numbers: at least the progress
+  coordinate (`step` or `epoch`) and the quick metric that decides (a limited validation, the
+  validation the trainer just logged). Keep it minutes, not hours; the full evaluation is a
+  later stage or a separate experiment.
+- **`done_if` ends the stage** (any rule matching) and the run goes on to the next stage;
+  **`abandon_if` ends the run** as `abandoned`, same rule shape as `progress.abandon_if`. Write
+  both before the first chunk. `max` bounds the chunks over all attempts; reaching it without
+  `done_if` fails the stage.
+- **The chunk log is `$WORK/<stage>.chunks.jsonl`**, shared by all attempts (a copy of this
+  attempt's lines is `$RUN/chunks.jsonl`; `status.json` has `chunk` and the last eval under
+  `progress`). A new attempt continues at the next chunk; one whose earlier attempt already met
+  `done_if` skips the stage and reuses that result.
+- **Choose the chunk size** so one chunk fits the scheduler's limit with margin and an eval
+  happens at least every few hours. The first chunk doubles as the canary: it shows step time,
+  memory and that the checkpoint resumes.
 
 ## Execute (executor)
 
@@ -123,7 +168,7 @@ What the runner does, in order:
   "resource": "thor-1", "run": "/abs/path/to/runs/<stamp>-EXP-001-a01",
   "state": "running", "stage": "build", "stage_index": 1, "stages_total": 2,
   "started": "2026-11-16T03:12:10+01:00", "updated": "2026-11-16T03:12:10+01:00",
-  "exit": null, "metrics": null, "checks": null, "progress": null, "kiseki": null,
+  "exit": null, "metrics": null, "checks": null, "progress": null, "chunk": null, "kiseki": null,
   "failure": null, "note": ""
 }
 ```
@@ -232,7 +277,9 @@ with the run id. Update the hypothesis status.
 - Repeatable, the spec is wrong (a command, a config, a parameter): **do not retry**. Report the
   failing line and the last 30 log lines to the orchestrator; the spec needs a change.
 - Timeout: killed at `timeout` → `state: failed`, exit 124, no metrics. Report it as such.
-- Cancelled or out of time on a stage that resumes from `$WORK`: launch the next attempt. It
-  continues where the last one stopped and does not count as a failure.
+- Cancelled or out of time on a stage that resumes from `$WORK` (every chunked stage): launch
+  the next attempt. It continues where the last one stopped and does not count as a failure.
+- A chunk that fails with a repeatable error is a spec or machinery problem as above; a chunk
+  that exceeds `chunks.timeout` is a crash, not a reason to raise the limit.
 - Never quietly relax a limit, change a parameter, or run "just one more" variant. That is a new
   experiment and the orchestrator's decision.

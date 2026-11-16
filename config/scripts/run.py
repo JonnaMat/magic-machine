@@ -71,7 +71,18 @@ def check_condition(condition: dict[str, Any], metrics: dict[str, float]) -> boo
 
 
 class Abandoned(Exception):
-    """A rule under the spec's `progress.abandon_if` matched."""
+    """A rule under the spec's `progress.abandon_if` or a stage's `chunks.abandon_if` matched."""
+
+
+def check_abandon(rules: list[dict[str, Any]], measured: dict[str, float]) -> None:
+    """Raise Abandoned when a rule matches, from its `from` point on."""
+    for rule in rules:
+        start = rule.get("from")
+        if start and measured.get(start["metric"], -math.inf) < start["value"]:
+            continue
+        if check_condition(rule, measured):
+            value = measured[rule["metric"]]
+            raise Abandoned(f"{rule['metric']} = {value} {rule['relation']} {rule['value']}")
 
 
 @dataclasses.dataclass
@@ -111,6 +122,7 @@ class Run:
             "metrics": None,
             "checks": None,
             "progress": None,
+            "chunk": None,
             "kiseki": None,
             "failure": None,
             "note": "",
@@ -136,13 +148,48 @@ class Run:
         with (self.directory / "progress.jsonl").open("a") as stream:
             stream.write(json.dumps({"at": make_timestamp(), **measured}) + "\n")
         self.write_status(progress=measured)
-        for rule in progress.get("abandon_if", []):
-            start = rule.get("from")
-            if start and measured.get(start["metric"], -math.inf) < start["value"]:
-                continue
-            if check_condition(rule, measured):
-                value = measured[rule["metric"]]
-                raise Abandoned(f"{rule['metric']} = {value} {rule['relation']} {rule['value']}")
+        check_abandon(progress.get("abandon_if", []), measured)
+
+    def run_chunks(self, stage: dict[str, Any]) -> tuple[int, str | None, dict[str, float]]:
+        """Run a chunked stage: one bounded chunk per call of `run`, evaluated after each.
+
+        The chunk log lives in $WORK, so a later attempt continues the numbering where an
+        interrupted one stopped; `max` counts chunks over all attempts. Returns the exit code,
+        the failure, and the last evaluation.
+        """
+        name, chunks = stage["name"], stage["chunks"]
+        log = Path(self.environment["WORK"]) / f"{name}.chunks.jsonl"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        logged = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+        done = len(logged)
+        measured: dict[str, float] = {}
+        if logged:
+            # An earlier attempt may have finished this stage and failed later: reuse its result.
+            last = {k: v for k, v in logged[-1].items() if k not in ("chunk", "attempt", "at")}
+            if any(check_condition(rule, last) for rule in chunks["done_if"]):
+                print(f"== stage {name}: done_if met by chunk {done} of an earlier attempt", flush=True)
+                return 0, None, last
+        for chunk in range(done + 1, int(chunks["max"]) + 1):
+            self.environment["CHUNK"] = str(chunk)
+            self.write_status(chunk=chunk)
+            print(f"== stage {name} chunk {chunk}", flush=True)
+            code = self.run_command(stage["run"], chunks.get("timeout", self.spec.get("timeout")), watch=True)
+            if code:
+                return code, f"stage {name} chunk {chunk}: exit {code}", measured
+            parsed = self.read_metrics(chunks["eval"])
+            if parsed is None:
+                return 1, f"stage {name} chunk {chunk}: eval is not one JSON object of numbers", measured
+            measured = parsed
+            line = json.dumps({"chunk": chunk, "attempt": self.attempt, "at": make_timestamp(), **measured})
+            with log.open("a") as stream:
+                stream.write(line + "\n")
+            with (self.directory / "chunks.jsonl").open("a") as stream:
+                stream.write(line + "\n")
+            self.write_status(progress={"chunk": chunk, **measured})
+            check_abandon(chunks.get("abandon_if", []), measured)
+            if any(check_condition(rule, measured) for rule in chunks["done_if"]):
+                return 0, None, measured
+        return 1, f"stage {name}: done_if not reached in {chunks['max']} chunks", measured
 
     def run_command(self, command: str, timeout: str | None, watch: bool = False) -> int:
         """Run a command in the run directory and return its exit code, 124 when it timed out."""
@@ -214,10 +261,16 @@ class Run:
         for index, stage in enumerate(self.spec["stages"], 1):
             name = stage["name"]
             self.write_status(stage=name, stage_index=index)
-            print(f"== stage {name}", flush=True)
-            code = self.run_command(stage["run"], self.spec.get("timeout"), watch=True)
-            if code:
-                return code, f"stage {name}: exit {code}"
+            if stage.get("chunks"):
+                code, failure, last = self.run_chunks(stage)
+                if code:
+                    return code, failure
+                metrics.update(last)
+            else:
+                print(f"== stage {name}", flush=True)
+                code = self.run_command(stage["run"], self.spec.get("timeout"), watch=True)
+                if code:
+                    return code, f"stage {name}: exit {code}"
             for pattern in stage.get("artifacts", []):
                 expanded = string.Template(pattern).safe_substitute(self.environment)
                 if not glob.glob(str(self.directory / expanded)):
