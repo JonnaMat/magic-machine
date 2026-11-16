@@ -53,7 +53,15 @@ $EDITOR ~/research/my-project/project.toml      # objective, metric, target
 # then write experiments/EXP-001.yaml using the example in skills/experiment/SKILL.md
 ```
 
-Then run `scripts/status.sh` and start the orchestrator skill.
+Then start a session in the projects root and hand it the project:
+
+```bash
+cd ~/research && claude
+```
+
+```
+/research-orchestrator Project: my-project. Run the pre-flight, then keep going unattended.
+```
 
 ## Layout
 
