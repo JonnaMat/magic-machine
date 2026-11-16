@@ -8,7 +8,7 @@ One research question, its evidence, and every run that produced it.
 | --- | --- | --- |
 | `project.toml` | **you** | state the objective, the metrics and their targets, the guards, the gates |
 | `state/decisions/` | orchestrator | **answer these** — they are the only thing blocking it |
-| `notes/` | you and orchestrator | environment quirks worth not rediscovering |
+| `notes/` | you and orchestrator | working notes; what holds beyond a run goes into `facts` |
 | `ideas.md` | you and orchestrator | add an idea whenever you have one |
 | `hypotheses/` | orchestrator | read; refuted ones stay |
 | `experiments/` | orchestrator | read; immutable once run |
