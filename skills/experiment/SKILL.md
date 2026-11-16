@@ -174,27 +174,23 @@ rm -rf "$parent"
 ```
 
    A tool kiseki has an extractor for (`trt-bench`, `ptv3-inference-benchmarks`) is ingested
-   through its own output tree instead: kiseki does not look inside a directory that has a
-   `kiseki.json`, so the run directory would be read as a generic run, without the grouping,
-   charts and host facts the extractor gives. The stage leaves the tool's tree in
-   `$WORK/artifacts/`, engines included, not in the run directory, and its `metrics` read from
-   there. Step 6 adds the experiment to each run of the tree and pushes it: kiseki holds the
-   copy, skips the engines and names each build by its engine's hash. Write the first id it
-   prints into `status.json` as `kiseki`; the others share its build and its `$EXP` tag.
+   by kiseki's own extractor, straight from the tool's artifacts folder: no `kiseki.json`, no
+   copy of the run directory, no `push`. The stage leaves the tool's tree in `$WORK/artifacts/`
+   (`<branch>/...` as the tool writes it, engines included), not in the run directory, and its
+   `metrics` read from there. Step 6 is then one command; write the first id it prints into
+   `status.json` as `kiseki` and report every id (one per bench or replay):
 
 ```bash
 WORK=$ROOT/work/$EXP
-# configs.txt marks a trt-bench build directory
-find "$WORK/artifacts" -name configs.txt -printf '%h\n' | while read -r build; do
-cat > "$build/kiseki.json" <<EOF
-{"schema": 1, "params": {"experiment": "$EXP", "project": "<project>"},
- "tags": ["<project>", "$EXP"],
- "notes": "see $RUN"}
-EOF
-done
-kiseki push "$WORK/artifacts"      # to the inbox as <EXP>_<branch>_<model>_<build time>
-kiseki ingest                      # prints one <tool>/<stamp> per bench
+kiseki ingest --tool trt-bench --keep --tag <project> --tag "$EXP" "$WORK/artifacts"
+#                ^ or --tool ptv3-inference-benchmarks
+kiseki ls tag="$EXP"                  # one row per id
 ```
+
+   `--tag` needs kiseki with JonnaMat/kiseki#13. An installed kiseki without it: ingest without
+   `--tag`, then tag each printed id through the running server, which stores the same tags
+   (`tags.json`, kept on re-extract):
+   `curl -s -X POST -H 'Content-Type: application/json' -d '["<project>","'"$EXP"'"]' http://127.0.0.1:8750/api/runs/<id>/tags`.
 
 7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
 
