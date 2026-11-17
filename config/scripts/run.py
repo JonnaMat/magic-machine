@@ -201,6 +201,19 @@ class Run:
         provenance = json.loads(provenance_path.read_text())
         provenance["resource"] = versions
         provenance_path.write_text(json.dumps(provenance, indent=2) + "\n")
+        self.write_record(
+            host={"name": self.spec["resource"], **versions},
+            provenance=[
+                {
+                    "role": name,
+                    "repo": repo["remote"],
+                    "branch": repo["branch"],
+                    "sha": repo["commit"],
+                    "dirty": repo["dirty"],
+                }
+                for name, repo in provenance["repos"].items()
+            ],
+        )
 
         if self.smoke:
             self.record["params"]["stage"] = "smoke"
