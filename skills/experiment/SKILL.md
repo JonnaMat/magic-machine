@@ -191,7 +191,7 @@ kiseki ls tag="$EXP"                  # the run, and one row per bench or replay
 Append to `results.tsv` — never rewrite, one row per run:
 
 ```
-2026-11-16T03:12  EXP-001  thor-1  gpu_compute_ms.p50=17.8  21.3  -16%  supported  keep  research-orchestrator/2026-11-16T031210  AWQ 4-bit, opt level
+2026-11-16T03:12Z  EXP-001  thor-1  gpu_compute_ms.p50=17.8  21.3  -16%  supported  keep  research-orchestrator/2026-11-16T031210  AWQ 4-bit, opt level
 ```
 
 `status` is `keep`, `discard`, `crash` or `pending`. `verdict` is `supported`, `refuted` or

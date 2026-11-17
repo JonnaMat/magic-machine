@@ -13,7 +13,7 @@ if [ "$#" -lt 1 ]; then
 fi
 
 exec python3 - "$@" <<'PY'
-import hashlib, json, os, platform, subprocess, sys
+import hashlib, json, os, platform, subprocess, sys, time
 
 run_dir = os.path.abspath(os.path.expanduser(sys.argv[1]))
 targets = [os.path.expanduser(p) for p in sys.argv[2:]]
@@ -79,7 +79,7 @@ gpu = sh("nvidia-smi", "--query-gpu=name,driver_version,memory.total",
 
 payload = {
     "schema": 1,
-    "generated": __import__("datetime").datetime.now().astimezone().isoformat(timespec="seconds"),
+    "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     "host": platform.node(),
     "user": os.environ.get("USER") or os.environ.get("USERNAME"),
     "kernel": platform.platform(),

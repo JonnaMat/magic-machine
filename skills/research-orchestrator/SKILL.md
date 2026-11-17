@@ -20,7 +20,7 @@ That includes what you learn along the way. The moment something turns out to be
 run in front of you — where a host keeps its data, a version that does not match, what a step
 costs, a worry that proved wrong — write it down without being asked: in `~/research/facts.md`
 if it holds for every project, in `facts` in `project.toml` if only for this one. One line, dated
-with `date +%F`, with how you know. A path worth pointing at again goes in the same place (in a
+with `date -u +%F`, with how you know. A path worth pointing at again goes in the same place (in a
 project: `[references]`). When a fact has changed or proves wrong, replace the line, or delete
 it when nothing true is left to say; do not let two disagree. `prefer` is the human's and stays
 theirs, and so is `env.toml`: read it, never write it. A change it needs goes to the human as the
@@ -227,7 +227,7 @@ stay. The human reviews and pushes, or, on a `JonnaMat` repository, reviews the 
 When blocked, **park it** and keep working:
 
 ```bash
-cat > ~/research/<project>/state/decisions/$(date +%F)-<slug>.md <<'EOF'
+cat > ~/research/<project>/state/decisions/$(date -u +%F)-<slug>.md <<'EOF'
 # <question>
 Options: A … / B …
 Recommendation: A, because <evidence with run ids>
@@ -381,7 +381,7 @@ it as `running` in the report and add its row when it lands.
 - When asked for status: the table, plus the single most important open question.
 
 After an unattended stretch, write `~/research/<project>/reports/<stamp>.md`, where `<stamp>` matches
-the run names (`date +%Y-%m-%dT%H-%M`). If several projects ran, also write
+the run names (`date -u +%Y-%m-%dT%H-%MZ`). If several projects ran, also write
 `~/research/reports/<stamp>.md` with just the merged table. This is the answer to "what happened" —
 write it before answering that question in chat.
 
