@@ -21,6 +21,7 @@ import json
 import math
 import operator
 import os
+import re
 import shutil
 import signal
 import socket
@@ -73,6 +74,21 @@ def check_condition(condition: dict[str, Any], metrics: dict[str, float]) -> boo
     return RELATIONS[condition["relation"]](metrics[condition["metric"]], condition["value"])
 
 
+def list_links(spec: dict[str, Any], attempt: str, project: str) -> list[dict[str, Any]]:
+    """Return the links of an attempt in kiseki: its spec's parents and the attempt it retries."""
+    target = {"tool": TOOL, "param.project": project}
+    links: list[dict[str, Any]] = [
+        {"rel": "parent", "to": {**target, "param.experiment": parent}}
+        for parent in spec.get("parents", [])
+    ]
+    numbered = re.fullmatch(r"(\D*)(\d+)", attempt)
+    if numbered and int(numbered[2]) > 1:
+        previous = f"{numbered[1]}{int(numbered[2]) - 1:0{len(numbered[2])}d}"
+        retried = {**target, "param.experiment": spec["id"], "param.attempt": previous}
+        links.append({"rel": "retry-of", "to": retried})
+    return links
+
+
 class Abandoned(Exception):
     """A rule under the spec's `progress.abandon_if` matched."""
 
@@ -112,6 +128,7 @@ class Run:
             "metrics": {},
             "checks": [],
             "tags": [self.project.name, self.spec["id"]],
+            "links": list_links(self.spec, self.attempt, self.project.name),
             "notes": "",
         }
 
