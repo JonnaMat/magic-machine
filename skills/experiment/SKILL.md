@@ -128,7 +128,7 @@ What the runner does, in order:
   "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",
              "resource": "thor-1", "stage": "build"},
   "metrics": {}, "checks": [], "tags": ["my-project", "EXP-001"], "notes": "",
-  "links": [{"rel": "ran", "inverse": "run by",
+  "links": [{"rel": "ran",
              "to": {"tag": ["my-project", "EXP-001"], "tool!": "research-orchestrator"}}]
 }
 ```
@@ -138,8 +138,9 @@ What the runner does, in order:
    `running` run whose claim is gone, or held by a process that is dead, has lost its runner
    (`running*` in the table). `links` name the runs this one relates to: it `ran` the tool
    runs ingested with its project and experiment tags (step 6), is `child of` every experiment
-   in the spec's `parents`, and a `retry of` the attempt before it. kiseki shows them on both
-   runs' pages, there as `run by`, `parent of` and `retried by` (`kiseki ls linked=<run id>`).
+   in the spec's `parents`, and a `retry of` the attempt before it. These are kiseki's link
+   types; it shows them on both runs' pages, there as `run by`, `parent of` and `retried by`
+   (`kiseki ls linked=<run id>`).
    `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator --json`) and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `log` (stdout and stderr, stage by stage), `metrics.json`,
