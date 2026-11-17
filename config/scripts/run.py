@@ -78,14 +78,14 @@ def list_links(spec: dict[str, Any], attempt: str, project: str) -> list[dict[st
     """Return the links of an attempt in kiseki: its spec's parents and the attempt it retries."""
     target = {"tool": TOOL, "param.project": project}
     links: list[dict[str, Any]] = [
-        {"rel": "parent", "to": {**target, "param.experiment": parent}}
+        {"rel": "child of", "inverse": "parent of", "to": {**target, "param.experiment": parent}}
         for parent in spec.get("parents", [])
     ]
     numbered = re.fullmatch(r"(\D*)(\d+)", attempt)
     if numbered and int(numbered[2]) > 1:
         previous = f"{numbered[1]}{int(numbered[2]) - 1:0{len(numbered[2])}d}"
         retried = {**target, "param.experiment": spec["id"], "param.attempt": previous}
-        links.append({"rel": "retry-of", "to": retried})
+        links.append({"rel": "retry of", "inverse": "retried by", "to": retried})
     return links
 
 

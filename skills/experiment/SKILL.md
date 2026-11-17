@@ -134,10 +134,10 @@ What the runner does, in order:
    `status` is one of `running | ok | failed | abandoned`; `scripts/status.sh` shows `ok` as
    `done`. The runner holds its resource's claim until the final status is written, so a
    `running` run whose claim is gone, or held by a process that is dead, has lost its runner
-   (`running*` in the table). `links` name the runs this one relates to: `parent` for every
-   experiment in the spec's `parents`, `retry-of` for the attempt before this one. kiseki shows
-   them on the run's page in both directions (`kiseki ls linked=<run id>`); the experiment's
-   tag lists its tool runs.
+   (`running*` in the table). `links` name the runs this one relates to: `child of` every
+   experiment in the spec's `parents`, `retry of` the attempt before this one. kiseki shows
+   them on both runs' pages, there as `parent of` and `retried by` (`kiseki ls linked=<run
+   id>`); the experiment's tag lists its tool runs.
    `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator --json`) and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `log` (stdout and stderr, stage by stage), `metrics.json`,
