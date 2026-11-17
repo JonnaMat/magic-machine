@@ -127,17 +127,19 @@ What the runner does, in order:
   "status": "running", "started": "2026-11-16T03:12:10+01:00", "ended": null,
   "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",
              "resource": "thor-1", "stage": "build"},
-  "metrics": {}, "checks": [], "tags": ["my-project", "EXP-001"], "links": [], "notes": ""
+  "metrics": {}, "checks": [], "tags": ["my-project", "EXP-001"], "notes": "",
+  "links": [{"rel": "ran", "inverse": "run by",
+             "to": {"tag": ["my-project", "EXP-001"], "tool!": "research-orchestrator"}}]
 }
 ```
 
    `status` is one of `running | ok | failed | abandoned`; `scripts/status.sh` shows `ok` as
    `done`. The runner holds its resource's claim until the final status is written, so a
    `running` run whose claim is gone, or held by a process that is dead, has lost its runner
-   (`running*` in the table). `links` name the runs this one relates to: `child of` every
-   experiment in the spec's `parents`, `retry of` the attempt before this one. kiseki shows
-   them on both runs' pages, there as `parent of` and `retried by` (`kiseki ls linked=<run
-   id>`); the experiment's tag lists its tool runs.
+   (`running*` in the table). `links` name the runs this one relates to: it `ran` the tool
+   runs ingested with its project and experiment tags (step 6), is `child of` every experiment
+   in the spec's `parents`, and a `retry of` the attempt before it. kiseki shows them on both
+   runs' pages, there as `run by`, `parent of` and `retried by` (`kiseki ls linked=<run id>`).
    `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator --json`) and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `log` (stdout and stderr, stage by stage), `metrics.json`,

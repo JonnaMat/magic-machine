@@ -75,9 +75,13 @@ def check_condition(condition: dict[str, Any], metrics: dict[str, float]) -> boo
 
 
 def list_links(spec: dict[str, Any], attempt: str, project: str) -> list[dict[str, Any]]:
-    """Return the links of an attempt in kiseki: its spec's parents and the attempt it retries."""
+    """Return an attempt's links in kiseki: its tool runs, its parents, the attempt it retries."""
     target = {"tool": TOOL, "param.project": project}
+    tool_runs = {"tag": [project, spec["id"]], "tool!": TOOL}
     links: list[dict[str, Any]] = [
+        {"rel": "ran", "inverse": "run by", "to": tool_runs},
+    ]
+    links += [
         {"rel": "child of", "inverse": "parent of", "to": {**target, "param.experiment": parent}}
         for parent in spec.get("parents", [])
     ]
