@@ -54,8 +54,8 @@ RELATIONS: dict[str, Callable[[float, float], bool]] = {
 
 
 def make_timestamp() -> str:
-    """Return the local time as an ISO string with its UTC offset."""
-    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    """Return the current time in UTC as an ISO string ending in Z."""
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def load_hooks() -> ModuleType:
@@ -320,7 +320,7 @@ def main() -> int:
     spec = yaml.safe_load(spec_path.read_text())
     resource = spec["resource"]
     project = spec_path.parent.parent
-    stamp = datetime.datetime.now().strftime("%Y-%m-%dT%H-%M")
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H-%MZ")
     name = f"{project.name}_{spec['id']}_{args.attempt}_{stamp}"
     if args.smoke and not spec.get("smoke"):
         parser.error("--smoke: the spec has no smoke command")

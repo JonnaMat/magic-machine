@@ -169,7 +169,7 @@ totals = {
 
 if as_json:
     json.dump({
-        "generated": now.isoformat(timespec="seconds"),
+        "generated": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "root": root,
         "projects": projects,
         "runs": runs,
@@ -179,7 +179,7 @@ if as_json:
     sys.stdout.write("\n")
     raise SystemExit(0)
 
-print("root: %s   generated: %s" % (root, now.astimezone().isoformat(timespec="seconds")))
+print("root: %s   generated: %s" % (root, now.strftime("%Y-%m-%dT%H:%M:%SZ")))
 print("")
 
 if not projects:
