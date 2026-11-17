@@ -20,7 +20,7 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
   changed since, show `diff -ru config/scripts scripts` and let the human say what to take.
 - Change `hooks.py` and adapters in place and show the diff before you write. Never copy an
   example over an existing file, and never replace an implemented `hooks.py`.
-- Keep what the human told an earlier run (`invalid_run` entries, caps, `facts`) until they take it
+- Keep what the human told an earlier run (`invalid_run` entries, caps, `prefer`) until they take it
   back. An entry you cannot trace to the human is a question to them, not a deletion.
 - Create no new project, and repeat the smoke test only for a resource or tool that changed.
 
@@ -64,7 +64,8 @@ what is left:
 3. For each tool, whether the command you found is the one they run, and what it needs that the
    checkout does not show.
 4. Caps, or `-1` for none.
-5. What holds for every project: `facts`, `prefer` and `[references]`.
+5. What holds for every project: `prefer` and `[references]` for `env.toml`, and facts, which go
+   into `~/research/facts.md`, one dated line each.
 6. Under which permission mode the session runs while nobody is there to approve a command.
 
 ## 2. Write the config
