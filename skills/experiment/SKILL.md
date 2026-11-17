@@ -81,17 +81,17 @@ Rules:
   A run without it (baseline, canary, diagnostic) cannot produce a verdict.
 - **`guards` are what a result must also meet**: another operating point that must not get
   worse, an accuracy floor. Same shape as `expect`, literal numbers taken from the baseline
-  run. The runner writes each comparison into `status.json` as `checks`. A guard whose metric
+  run. The runner writes each comparison into `kiseki.json` as `checks`. A guard whose metric
   this run does not print stays `holds: null`, and a linked experiment (`parents:`) has to
   measure it.
 - **`$WORK` is `<project>/work/<EXP>/`, shared by every attempt of one experiment.** Checkpoints
   and whatever else a retry should pick up go there. A stage that can be cancelled or outlive a
   scheduler's time limit is written to resume from it.
 - **`progress` is for stages measured in hours.** Its command prints one JSON object of numbers;
-  the runner records it every `every` (`progress.jsonl`, and `progress` in `status.json`). An
-  `abandon_if` rule that matches, from its `from` point on, ends the run as `abandoned`. Write
-  the rule before the run: it is `expect` for a run not worth finishing. A stage that submits
-  to a scheduler cancels its job when it is terminated.
+  the runner records it every `every` (`progress.jsonl`, and `progress.<key>` metrics in
+  `kiseki.json`). An `abandon_if` rule that matches, from its `from` point on, ends the run as
+  `abandoned`. Write the rule before the run: it is `expect` for a run not worth finishing. A
+  stage that submits to a scheduler cancels its job when it is terminated.
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
   that tests nothing in particular is a way of avoiding a decision.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
@@ -106,33 +106,40 @@ scripts/run.py ~/research/<project>/experiments/EXP-001.yaml        # a retry ad
 scripts/run.py ~/research/<project>/experiments/EXP-001.yaml --smoke        # smoke first
 ```
 
-Exit 3 means the resource is claimed or in use (the holder is printed); exit 4 means the run
-directory exists. Do not improvise commands; if a command is wrong, stop and report it.
+Exit 3 means the resource is claimed or in use (the holder is printed); exit 4 means kiseki
+did not create the run directory (it prints why). Do not improvise commands; if a command is
+wrong, stop and report it.
 
 What the runner does, in order:
 
 1. Claims the resource (`mkdir <projects>/.state/resources/<resource>`, atomic), then asks
    `hooks.py` (next to `env.toml`) what else is using it and which versions it runs. A resource
    is any name `hooks.py` answers for; the runner does not read `[resources]` in `env.toml`.
-2. Creates `runs/<stamp>-<EXP>-<attempt>/`, copies `run.py`, `hooks.py` and the spec into its
-   `runner/` as they were at launch, and writes `status.json`, state `running`. It is the only
-   progress signal anyone else can see:
+2. Creates the run in kiseki: `kiseki start research-orchestrator <name>` prints its directory
+   (`$RUN`), named `<project>_<EXP>_<attempt>_<stamp>`. Copies `run.py`, `hooks.py` and the spec
+   into its `runner/` as they were at launch and writes `kiseki.json` there, status `running`.
+   kiseki reads that file again whenever runs are listed, so the record in kiseki is the
+   run's state from launch on, and the only progress signal anyone else can see:
 
 ```json
 {
-  "experiment": "EXP-001", "attempt": "a01", "project": "my-project",
-  "resource": "thor-1", "run": "/abs/path/to/runs/<stamp>-EXP-001-a01",
-  "state": "running", "stage": "build", "stage_index": 1, "stages_total": 2,
-  "started": "2026-11-16T03:12:10+01:00", "updated": "2026-11-16T03:12:10+01:00",
-  "exit": null, "metrics": null, "checks": null, "progress": null, "kiseki": null,
-  "failure": null, "note": ""
+  "schema": 1, "tool": "research-orchestrator", "kind": "experiment",
+  "status": "running", "started": "2026-11-16T03:12:10+01:00", "ended": null,
+  "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",
+             "resource": "thor-1", "stage": "build"},
+  "metrics": {}, "checks": [], "tags": ["my-project", "EXP-001"], "notes": ""
 }
 ```
 
-   `state` is one of `running | done | failed | abandoned`. While a stage runs, `updated` moves
-   every minute; a `running` run whose `updated` stands still has lost its runner.
-   `scripts/status.sh` reads exactly these keys and tolerates nothing else — no other file is
-   consulted to answer "what is running".
+   `status` is one of `running | ok | failed | abandoned`; `scripts/status.sh` shows `ok` as
+   `done`. The runner holds its resource's claim until the final status is written, so a
+   `running` run whose claim is gone, or held by a process that is dead, has lost its runner
+   (`running*` in the table).
+   `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator --json`) and
+   the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
+   the run directory holds `log` (stdout and stderr, stage by stage), `metrics.json`,
+   `progress.jsonl` if the spec has `progress`, `provenance.json`, `runner/` and whatever the
+   stages wrote. A retry is a new run and leaves the failed one in place.
 3. Writes `provenance.json`: `scripts/provenance.sh` over the spec's `provenance.repos`, plus the
    versions from `hooks.py` under `resource`.
 4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
@@ -140,9 +147,10 @@ What the runner does, in order:
    `$RUN/log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's
    `artifacts` globs — an empty glob is a failed stage, even if the command exited 0 — and runs
    its `metrics`.
-5. Writes `metrics.json`, the `checks` of `expect` and `guards`, and the final `status.json`
-   (`done`, `failed` with `exit` and `failure`, or `abandoned` with the rule in `note`), and
-   releases the claim, also when a stage fails or the runner is killed.
+5. Writes `metrics.json` and, into `kiseki.json`, the metrics, the `checks` of `expect` and
+   `guards` and the final status (`ok`, `failed` with the failure in `notes`, or `abandoned`
+   with the rule in `notes`), and releases the claim, also when a stage fails or the runner
+   is killed.
 
 Wait for the end with `scripts/status.sh --wait --only <run directory>`: it blocks until that run
 changes state or stalls, then prints its row. If your shell tool has a time limit, wrap it
@@ -151,47 +159,19 @@ stop before it ends, report the run path and `state: running`.
 
 Once the run is `done`:
 
-6. Ingest into kiseki (skip if `env.toml: kiseki.enabled` is false) and write the returned id into
-   `status.json` as `kiseki`:
+6. The run itself is in kiseki already. A tool kiseki has an extractor for (`trt-bench`,
+   `ptv3-inference-benchmarks`) also gets its own records, straight from the tool's artifacts
+   folder. The stage leaves the tool's tree in `$WORK/artifacts/` (`<branch>/...` as the tool
+   writes it, engines included), not in the run directory, and its `metrics` read from there.
+   Ingest that tree with the run's tags and report every id it prints (one per bench or
+   replay):
 
 ```bash
-RUN=<the directory run.py printed>
-ROOT=$(dirname "$(dirname "$RUN")")
-EXP=EXP-001
-tool=autoware-ml                   # from the adapter/tool that produced the run
-name="$(basename "$ROOT")_${EXP}_$(basename "$RUN" | cut -c1-16)"
-parent="$(mktemp -d)"; stage="$parent/$name"; mkdir -p "$stage"
-cp -R "$RUN"/. "$stage"/           # run dir is small by construction
-cat > "$stage/kiseki.json" <<EOF
-{"schema": 1, "tool": "$tool", "kind": "benchmark", "status": "ok",
- "started": "$(date -Is)", "ended": "$(date -Is)", "command": "see $RUN",
- "params": {"experiment": "$EXP", "project": "<project>"},
- "metrics": $(cat "$RUN/metrics.json"),
- "tags": ["<project>", "$EXP"],
- "notes": "see $RUN"}
-EOF
-kiseki ingest "$parent" --keep     # prints <tool>/<stamp>
-rm -rf "$parent"
-```
-
-   A tool kiseki has an extractor for (`trt-bench`, `ptv3-inference-benchmarks`) is ingested
-   by kiseki's own extractor, straight from the tool's artifacts folder: no `kiseki.json`, no
-   copy of the run directory, no `push`. The stage leaves the tool's tree in `$WORK/artifacts/`
-   (`<branch>/...` as the tool writes it, engines included), not in the run directory, and its
-   `metrics` read from there. Step 6 is then one command; write the first id it prints into
-   `status.json` as `kiseki` and report every id (one per bench or replay):
-
-```bash
-WORK=$ROOT/work/$EXP
+WORK=~/research/<project>/work/$EXP
 kiseki ingest --tool trt-bench --keep --tag <project> --tag "$EXP" "$WORK/artifacts"
 #                ^ or --tool ptv3-inference-benchmarks
-kiseki ls tag="$EXP"                  # one row per id
+kiseki ls tag="$EXP"                  # the run, and one row per bench or replay
 ```
-
-   `--tag` needs kiseki with JonnaMat/kiseki#13. An installed kiseki without it: ingest without
-   `--tag`, then tag each printed id through the running server, which stores the same tags
-   (`tags.json`, kept on re-extract):
-   `curl -s -X POST -H 'Content-Type: application/json' -d '["<project>","'"$EXP"'"]' http://127.0.0.1:8750/api/runs/<id>/tags`.
 
 7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
 
@@ -200,7 +180,7 @@ kiseki ls tag="$EXP"                  # one row per id
 Append to `results.tsv` — never rewrite, one row per run:
 
 ```
-2026-11-16T03:12  EXP-001  thor-1  gpu_compute_ms.p50=17.8  21.3  -16%  supported  keep  trt-bench/2026-11-16T031200  AWQ 4-bit, opt level
+2026-11-16T03:12  EXP-001  thor-1  gpu_compute_ms.p50=17.8  21.3  -16%  supported  keep  research-orchestrator/2026-11-16T031210  AWQ 4-bit, opt level
 ```
 
 `status` is `keep`, `discard`, `crash` or `pending`. `verdict` is `supported`, `refuted` or

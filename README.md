@@ -5,7 +5,9 @@ It decides what is worth investigating, turns that into one declarative experime
 execution to a cold subagent, verifies the numbers against the artifact, and records what it means —
 while running unattended for hours, with the human dropping in. 
 
-No framework, no daemon, no database. The state is Markdown, YAML, TSV and a run directory.
+No framework and no daemon. The state is Markdown, YAML and TSV in the project, and every run's
+record and files in [kiseki](https://github.com/JonnaMat/kiseki), which has to be installed
+(`kiseki` on `PATH`).
 
 ## Design rules
 

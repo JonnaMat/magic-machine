@@ -23,7 +23,7 @@ scripts/status.sh --json
 Compare against what you reported last time. Report **only**:
 
 - a run that changed state (`running -> done|failed|abandoned`, new `running`);
-- a `running` run whose `updated` is older than 2× its expected stage time (stalled);
+- a `running` run that is `stalled`: its runner no longer holds the resource's claim;
 - a run with `state: done` but no `metrics.json`;
 - a resource claim whose `holder` pid is gone, or a claim older than its `ttl`;
 - a metric that is missing, non-numeric, zero, or more than 3× better than the baseline.
@@ -41,7 +41,7 @@ long, end your turn and let the scheduler call you again.
 
 ```
 HH:MM  EXP-001  running -> failed (exit 1, stage bench, last line: "...")
-HH:MM  EXP-002  stalled 47m, last update 03:12, expected 20m
+HH:MM  EXP-002  stalled: running since 03:12, its claim on thor-2 is gone
 HH:MM  claim thor-1 held by exp=EXP-001 pid=4412, pid gone -> stale
 ```
 

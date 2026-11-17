@@ -51,7 +51,8 @@ python3 -c 'import yaml'               # scripts/run.py needs PyYAML
   README, the entry scripts and the outputs of earlier runs give the commands and artifact paths
   the adapters need.
 - **Kiseki.** `command -v kiseki`, a running container or compose project of that name, and the
-  store path it mounts.
+  store path it mounts. It is required: `scripts/run.py` creates every run in its store
+  (`kiseki start`) and `scripts/status.sh` lists the runs from it.
 - **Runtime.** The permission mode and settings this session runs under, and the model ids it
   offers.
 
