@@ -86,7 +86,9 @@ Rules:
   measure it.
 - **`$WORK` is `<project>/work/<EXP>/`, shared by every attempt of one experiment.** Checkpoints
   and whatever else a retry should pick up go there. A stage that can be cancelled or outlive a
-  scheduler's time limit is written to resume from it.
+  scheduler's time limit is written to resume from it. A spec that reads another experiment's
+  output names the files a `done` run of it reported, never a glob of that experiment's `$WORK`:
+  failed attempts leave partial output there.
 - **`progress` is for stages measured in hours.** Its command prints one JSON object of numbers;
   the runner records it every `every` (`progress.jsonl`, and `progress` in `status.json`). An
   `abandon_if` rule that matches, from its `from` point on, ends the run as `abandoned`. Write
