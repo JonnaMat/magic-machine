@@ -14,13 +14,13 @@ One research question, its evidence, and every run that produced it.
 | `experiments/` | orchestrator | read; immutable once run |
 | `results.tsv` | orchestrator | read only — append-only |
 | `findings.md` | orchestrator | read — this is the evidence |
-| `runs/` | `scripts/run.py` | don't touch |
 | `work/` | the experiments' stages | don't touch: checkpoints the attempts of one experiment share |
 | `reports/` | orchestrator | read |
 
 `state/decisions/`, `notes/` and `reports/` appear the first time something is written into them.
-`experiments/`, `runs/` and `hypotheses/` are here from the start with a note on what goes in them:
-one spec per design, one directory per attempt, one file per hypothesis.
+`experiments/` and `hypotheses/` are here from the start with a note on what goes in them: one
+spec per design, one file per hypothesis. The runs themselves are in kiseki
+(`kiseki ls tag=<project>`).
 
 Everything else is evidence and working state. If you find yourself editing it, the method is
 leaking into your hands — tell the orchestrator what to change instead.

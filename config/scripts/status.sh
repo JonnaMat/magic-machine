@@ -3,10 +3,11 @@
 #
 #   status.sh             the table
 #   status.sh --json      the same as JSON (what a watcher reads)
-#   status.sh --only DIR  only the runs under DIR, a project directory or one run directory
+#   status.sh --only DIR  only the runs of DIR, a project directory or one run directory
 #   status.sh --wait      block until a listed run changes state or stalls, then print the table
 #
-# Reads $RO_PROJECTS (default ~/research). No dependencies beyond python3.
+# Runs come from kiseki (`kiseki ls tool=research-orchestrator`); projects and claims from
+# $RO_PROJECTS (default ~/research). Needs python3 and kiseki on PATH.
 
 set -eu
 
@@ -31,7 +32,7 @@ for claim in fleet["claims"]:
 fi
 
 exec python3 - "$PROJECTS" "$@" <<'PY'
-import datetime, glob, json, os, re, socket, sys
+import datetime, glob, json, os, re, socket, subprocess, sys
 
 try:
     import tomllib          # python >= 3.11
@@ -41,16 +42,7 @@ except ImportError:
 root = os.path.expanduser(sys.argv[1])
 argv = sys.argv[2:]
 as_json = "--json" in argv
-stale_min = 45
 only = os.path.realpath(argv[argv.index("--only") + 1]) if "--only" in argv else None
-
-
-def is_listed(run_dir):
-    if only is None:
-        return True
-    path = os.path.realpath(run_dir) if run_dir else ""
-    return path == only or path.startswith(only + os.sep)
-
 
 UTC = datetime.timezone.utc
 now = datetime.datetime.now(UTC)
@@ -109,35 +101,6 @@ if os.path.isdir(root):
             "baseline": metric.get("baseline"),
         })
 
-        for status_path in glob.glob(os.path.join(path, "runs", "*", "status.json")):
-            try:
-                data = json.load(open(status_path, encoding="utf-8"))
-            except (OSError, ValueError):
-                data = {"state": "unreadable"}
-            run_dir = os.path.dirname(status_path)
-            base = os.path.basename(run_dir)
-            found = re.search(r"(EXP-[A-Za-z0-9]+)", base)
-            secs = age_of(data.get("updated") or data.get("started"))
-            state = data.get("state", "?")
-            metrics = data.get("metrics") or {}
-            if not isinstance(metrics, dict):
-                metrics = {}
-            runs.append({
-                "project": declared,
-                "experiment": data.get("experiment") or (found.group(1) if found else "?"),
-                "attempt": data.get("attempt"),
-                "resource": data.get("resource"),
-                "state": state,
-                "stage": data.get("stage"),
-                "age_s": None if secs is None else int(secs),
-                "age": human(secs),
-                "metrics": metrics,
-                "kiseki": data.get("kiseki"),
-                "run": data.get("run") or run_dir,
-                "stalled": state == "running" and secs is not None and secs > stale_min * 60,
-                "missing_metrics": state == "done" and not metrics,
-            })
-
 claims_dir = os.path.join(root, ".state", "resources")
 if os.path.isdir(claims_dir):
     host = socket.gethostname()
@@ -157,10 +120,42 @@ if os.path.isdir(claims_dir):
             "age_s": None if secs is None else int(secs),
             "age": human(secs),
             "stale": pid_dead or (secs is not None and secs > 12 * 3600),
+            "pid_dead": pid_dead,
         })
 
-runs = [r for r in runs if is_listed(r["run"])]
-claims = [c for c in claims if is_listed(c["fields"].get("run"))]
+names = {os.path.basename(p["dir"]): p["name"] for p in projects}
+# a runner holds its resource's claim until it has written the final state
+holders = {c["resource"]: c["fields"].get("run") for c in claims if not c["pid_dead"]}
+listed = subprocess.run(
+    ["kiseki", "ls", "tool=research-orchestrator", "--json", "--limit", "1000000"],
+    stdout=subprocess.PIPE, text=True, check=True)
+for row in json.loads(listed.stdout):
+    params = row["params"]
+    resource = params.get("resource")
+    state = "done" if row["status"] == "ok" else row["status"]
+    secs = age_of(row["ended"] or row["started"])
+    alive = resource in holders and holders[resource] in (None, row["raw"])
+    runs.append({
+        "project": names.get(params.get("project"), params.get("project")),
+        "experiment": params.get("experiment"),
+        "attempt": params.get("attempt"),
+        "resource": resource,
+        "state": state,
+        "stage": params.get("stage"),
+        "age_s": None if secs is None else int(secs),
+        "age": human(secs),
+        "metrics": row["metrics"],
+        "kiseki": row["id"],
+        "run": row["raw"],
+        "stalled": state == "running" and not alive,
+        "missing_metrics": state == "done" and not row["metrics"],
+    })
+
+if only:
+    project = next((p["name"] for p in projects if os.path.realpath(p["dir"]) == only), None)
+    runs = [r for r in runs if r["project"] == project or os.path.realpath(r["run"]) == only]
+    kept = {r["run"] for r in runs}
+    claims = [c for c in claims if c["fields"].get("run") in kept]
 runs.sort(key=lambda r: r["age_s"] if r["age_s"] is not None else -1)
 totals = {
     "projects": len(projects),

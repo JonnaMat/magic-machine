@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Run one experiment spec, detached: claim, provenance, stages, metrics, status.json, release.
+"""Run one experiment spec, detached: claim, provenance, stages, metrics, kiseki record, release.
 
     run.py <project>/experiments/<EXP>.yaml [attempt] [--smoke]
 
-Prints the run directory and returns at once; the run continues without the caller.
-Exit 3: the resource is claimed or in use. Exit 4: the run directory exists.
+The run directory is created in kiseki's store (`kiseki start`); its kiseki.json is the run's
+state, which kiseki reads again whenever runs are listed. Prints the run directory and returns
+at once; the run continues without the caller.
+Exit 3: the resource is claimed or in use. Exit 4: kiseki did not create the run directory.
 The machine-specific steps are the functions of hooks.py next to env.toml.
 """
 
@@ -37,7 +39,8 @@ SCRIPTS = Path(__file__).resolve().parent
 ENV = Path(os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml")
 HOOKS = ENV.expanduser().with_name("hooks.py")
 SMOKE_TIMEOUT = "5m"
-HEARTBEAT_SECONDS = 60
+TOOL = "research-orchestrator"
+POLL_SECONDS = 60
 SECONDS_PER_UNIT = {"s": 1, "m": 60, "h": 3600}
 RELATIONS: dict[str, Callable[[float, float], bool]] = {
     "<": operator.lt,
@@ -76,14 +79,15 @@ class Abandoned(Exception):
 
 @dataclasses.dataclass
 class Run:
-    """One attempt of one experiment spec and its status.json."""
+    """One attempt of one experiment spec and its record in kiseki."""
 
     spec: dict[str, Any]
     attempt: str
+    project: Path
     directory: Path
     smoke: bool
     environment: dict[str, str] = dataclasses.field(init=False)
-    status: dict[str, Any] = dataclasses.field(init=False)
+    record: dict[str, Any] = dataclasses.field(init=False)
     next_poll: float = dataclasses.field(init=False, default=0.0)
 
     def __post_init__(self) -> None:
@@ -93,35 +97,30 @@ class Run:
             EXP=self.spec["id"],
             RESOURCE=self.spec["resource"],
             ATTEMPT=self.attempt,
-            WORK=str(self.directory.parent.parent / "work" / self.spec["id"]),
+            WORK=str(self.project / "work" / self.spec["id"]),
         )
-        self.status = {
-            "experiment": self.spec["id"],
-            "attempt": self.attempt,
-            "project": self.directory.parent.parent.name,
-            "resource": self.spec["resource"],
-            "run": str(self.directory),
-            "state": "running",
-            "stage": None,
-            "stage_index": 0,
-            "stages_total": len(self.spec["stages"]),
-            "started": make_timestamp(),
-            "updated": None,
-            "exit": None,
-            "metrics": None,
-            "checks": None,
-            "progress": None,
-            "kiseki": None,
-            "failure": None,
-            "note": "",
+        self.record = {
+            **json.loads((self.directory / "kiseki.json").read_text()),
+            "kind": "experiment",
+            "ended": None,
+            "params": {
+                "project": self.project.name,
+                "experiment": self.spec["id"],
+                "attempt": self.attempt,
+                "resource": self.spec["resource"],
+            },
+            "metrics": {},
+            "checks": [],
+            "tags": [self.project.name, self.spec["id"]],
+            "notes": "",
         }
 
-    def write_status(self, **changes: Any) -> None:
-        """Update status.json atomically; `updated` doubles as the heartbeat."""
-        self.status.update(changes, updated=make_timestamp())
-        temporary = self.directory / "status.json.tmp"
-        temporary.write_text(json.dumps(self.status, indent=2) + "\n")
-        temporary.replace(self.directory / "status.json")
+    def write_record(self, **changes: Any) -> None:
+        """Update kiseki.json atomically; kiseki reads it again when runs are listed."""
+        self.record.update(changes)
+        temporary = self.directory / "kiseki.json.tmp"
+        temporary.write_text(json.dumps(self.record, indent=2) + "\n")
+        temporary.replace(self.directory / "kiseki.json")
 
     def poll_progress(self) -> None:
         """Record what the progress command prints; raise Abandoned when a rule matches."""
@@ -135,7 +134,8 @@ class Run:
             return
         with (self.directory / "progress.jsonl").open("a") as stream:
             stream.write(json.dumps({"at": make_timestamp(), **measured}) + "\n")
-        self.write_status(progress=measured)
+        self.record["metrics"].update({f"progress.{key}": value for key, value in measured.items()})
+        self.write_record()
         for rule in progress.get("abandon_if", []):
             start = rule.get("from")
             if start and measured.get(start["metric"], -math.inf) < start["value"]:
@@ -155,9 +155,8 @@ class Run:
         try:
             while True:
                 try:
-                    return process.wait(timeout=HEARTBEAT_SECONDS)
+                    return process.wait(timeout=POLL_SECONDS)
                 except subprocess.TimeoutExpired:
-                    self.write_status()
                     if watch:
                         self.poll_progress()
         finally:
@@ -204,16 +203,18 @@ class Run:
         provenance_path.write_text(json.dumps(provenance, indent=2) + "\n")
 
         if self.smoke:
-            self.write_status(stage="smoke")
+            self.record["params"]["stage"] = "smoke"
+            self.write_record()
             print("== smoke", flush=True)
             code = self.run_command(self.spec["smoke"], SMOKE_TIMEOUT)
             if code:
                 return code, f"smoke: exit {code}"
 
         metrics: dict[str, float] = {}
-        for index, stage in enumerate(self.spec["stages"], 1):
+        for stage in self.spec["stages"]:
             name = stage["name"]
-            self.write_status(stage=name, stage_index=index)
+            self.record["params"]["stage"] = name
+            self.write_record()
             print(f"== stage {name}", flush=True)
             code = self.run_command(stage["run"], self.spec.get("timeout"), watch=True)
             if code:
@@ -239,7 +240,8 @@ class Run:
             }
             for role, condition in conditions
         ]
-        self.write_status(metrics=metrics or None, checks=checks or None)
+        self.record["metrics"].update(metrics)
+        self.write_record(checks=checks)
         return 0, None
 
 
@@ -260,7 +262,7 @@ def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
         os.dup2(log, 2)
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
         code, failure = run.execute(versions)
-        state = "failed" if code else "done"
+        state = "failed" if code else "ok"
     except Abandoned as rule:
         state, code, failure, note = "abandoned", None, None, f"abandoned: {rule}"
         print(note, flush=True)
@@ -270,7 +272,7 @@ def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
         traceback.print_exc()
         code, failure = 1, f"{type(error).__name__}: {error}"
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    run.write_status(state=state, exit=code, failure=failure, note=note)
+    run.write_record(status=state, ended=make_timestamp(), notes=failure or note)
     shutil.rmtree(claim, ignore_errors=True)
     return code or 0
 
@@ -286,11 +288,11 @@ def main() -> int:
     spec_path = args.spec.expanduser().resolve()
     spec = yaml.safe_load(spec_path.read_text())
     resource = spec["resource"]
+    project = spec_path.parent.parent
     stamp = datetime.datetime.now().strftime("%Y-%m-%dT%H-%M")
-    directory = spec_path.parent.parent / "runs" / f"{stamp}-{spec['id']}-{args.attempt}"
+    name = f"{project.name}_{spec['id']}_{args.attempt}_{stamp}"
     if args.smoke and not spec.get("smoke"):
         parser.error("--smoke: the spec has no smoke command")
-    run = Run(spec, args.attempt, directory, args.smoke)
     hooks = load_hooks()
 
     projects = Path(os.environ.get("RO_PROJECTS") or "~/research").expanduser()
@@ -311,23 +313,25 @@ def main() -> int:
             print(f"BUSY: {resource} in use by {'; '.join(users)}")
             return 3
         versions = hooks.probe_resource(resource)
-        directory.parent.mkdir(exist_ok=True)
-        directory.mkdir()
-        (directory / "runner").mkdir()
+        started = subprocess.run(
+            ["kiseki", "start", TOOL, name], capture_output=True, text=True, check=False
+        )
+        if started.returncode:
+            print(f"KISEKI: {started.stderr.strip()}")
+            return 4
+        run = Run(spec, args.attempt, project, Path(started.stdout.strip()), args.smoke)
+        (run.directory / "runner").mkdir()
         Path(run.environment["WORK"]).mkdir(parents=True, exist_ok=True)
         for source in (Path(__file__), HOOKS, spec_path):
-            shutil.copy2(source, directory / "runner")
-        run.write_status()
+            shutil.copy2(source, run.directory / "runner")
+        run.write_record()
         claimed = True
-    except FileExistsError:
-        print(f"RUN EXISTS: {directory}")
-        return 4
     finally:
         if not claimed:
             claim.rmdir()
 
     if os.fork():
-        print(directory)
+        print(run.directory)
         return 0
     return supervise(run, versions, claim)
 
