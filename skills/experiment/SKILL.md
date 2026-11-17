@@ -112,7 +112,8 @@ directory exists. Do not improvise commands; if a command is wrong, stop and rep
 What the runner does, in order:
 
 1. Claims the resource (`mkdir <projects>/.state/resources/<resource>`, atomic), then asks
-   `hooks.py` (next to `env.toml`) what else is using it and which versions it runs.
+   `hooks.py` (next to `env.toml`) what else is using it and which versions it runs. A resource
+   is any name `hooks.py` answers for; the runner does not read `[resources]` in `env.toml`.
 2. Creates `runs/<stamp>-<EXP>-<attempt>/`, copies `run.py`, `hooks.py` and the spec into its
    `runner/` as they were at launch, and writes `status.json`, state `running`. It is the only
    progress signal anyone else can see:
