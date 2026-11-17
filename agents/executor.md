@@ -14,15 +14,15 @@ Otherwise follow this brief exactly.
 ## Do
 
 1. **Launch with the runner.** `scripts/run.py <spec> [attempt]`, with `--smoke` when your brief
-   asks for the smoke test, claims the resource and the run directory, prints the run directory
-   and returns; the stages run detached. On exit 3 (resource claimed or in use) or 4 (run
-   directory exists), stop and report what it printed.
+   asks for the smoke test, claims the resource, creates the run in kiseki, prints the run
+   directory and returns; the stages run detached. On exit 3 (resource claimed or in use) or
+   4 (kiseki did not create the run), stop and report what it printed.
 2. **Wait** with `scripts/status.sh --wait --only <run directory>`, which returns when your run
-   changes state or stalls, then read its `status.json`. The run does not depend on you: if you
+   changes state or stalls, then read its `kiseki.json`. The run does not depend on you: if you
    must stop before it ends, report the run path and `state: running`.
 3. When it is `done`, check that `metrics.json`, `provenance.json` and the artifacts exist,
-   ingest into kiseki if the environment enables it, and write the returned id into
-   `status.json`.
+   and ingest the tool's own output tree into kiseki when the stages left one
+   (`skills/experiment/SKILL.md`, step 6).
 4. Report.
 
 ## Fix what stops the run
@@ -60,12 +60,12 @@ Plain, short, no prose:
 
 ```
 experiment: EXP-001   attempt: a01   run: <absolute path>
-state: done|failed|abandoned   exit: <code>   wall: <duration>
+state: done|failed|abandoned   wall: <duration>
 stages: build=0 bench=0
 metrics: {"gpu_compute_ms.p50": 17.8}
-checks: <expect and each guard as status.json has them: holds, fails, not measured>
+checks: <expect and each guard as kiseki.json has them: holds, fails, not measured>
 provenance: <commit per repo>, <host>, <versions>
-kiseki: <tool>/<stamp>   (or: disabled)
+kiseki: <the run's id, then the id of every ingested tool run>
 artifacts: <paths and sizes>
 failure: <failing stage, failing line, last 30 log lines>   (only if failed)
 fixes: <file, why in one line, the diff>   (only if you fixed something)

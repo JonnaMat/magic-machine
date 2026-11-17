@@ -61,8 +61,11 @@ findings.md       labelled entries: FACT / OBSERVATION / INTERPRETATION / HYPOTH
 ideas.md          everything worth trying: open, taken up (with the hypothesis id), dropped
 hypotheses/       H-003.md: falsifiable statement, prediction, status, evidence
 experiments/      EXP-001.yaml: one experiment, literal commands, `expect:`
-runs/             <stamp>-EXP-001-a01/: status.json, log, metrics.json, provenance.json, stage outputs/
 ```
+
+Runs are not in the project: each one is a directory in kiseki's store (`kiseki.json`, `log`,
+`metrics.json`, `provenance.json`, stage outputs), listed by `scripts/status.sh` and
+`kiseki ls tag=<project>`.
 
 `results.tsv` is append-only and is the first thing you read to know what has been tried. Never
 rewrite a row; correct the record with a new row and a note.
@@ -152,7 +155,7 @@ project's conversation:
 ```
 GOAL        one sentence: the decision this unblocks
 INPUTS      absolute paths: experiment spec, repos, checkpoints, baseline run + value
-OUTPUTS     exact paths: run dir, status.json, log, metrics.json, provenance.json, stage outputs
+OUTPUTS     exact paths: run dir, kiseki.json, log, metrics.json, provenance.json, stage outputs
 ACCEPTANCE  what "done" means, including the artifact that must exist and the numbers to report
 FORBIDDEN   no spec edits, no new experiments, no interpretation, no commits, no other projects
 ```
@@ -176,9 +179,9 @@ answers. One watcher for the fleet, never one per experiment.
 
 ## Verification
 
-- Open the artifact. `status.json` says `done` only if it was written after the artifact existed.
+- Open the artifact. `kiseki.json` says `ok` only if it was written after the artifact existed.
 - Report the comparison to `expect`: supported / refuted / inconclusive, with the number, from
-  `checks` in `status.json`.
+  `checks` in `kiseki.json`.
 - With several metrics, keep a result that improves the first without making another one worse
   than the best kept result, beyond run-to-run spread.
 - A result is kept only while every `[[guard]]` of the project holds, measured in this run or
@@ -333,7 +336,7 @@ the human what happened.
 
 | Symptom | Meaning | Action |
 | --- | --- | --- |
-| `status.json` unchanged > 2× the expected stage time | stalled or dead | inspect the log tail; if the process is gone, mark `failed`, retry once |
+| `running*` in `status.sh`: the runner's claim is gone or stale | runner dead | inspect the log tail; record the attempt as failed, retry once |
 | `failed`, exit 124 | hit the spec's `timeout` | record as failed; do **not** silently raise it |
 | `abandoned` | the spec's own `abandon_if` rule matched | a result: record it as refuted, do not rerun |
 | `failed` with the same error twice | repeatable breakage | stop retrying; park with the failing line |
@@ -376,7 +379,7 @@ it as `running` in the report and add its row when it lands.
 - When asked for status: the table, plus the single most important open question.
 
 After an unattended stretch, write `~/research/<project>/reports/<stamp>.md`, where `<stamp>` matches
-the run directories (`date +%Y-%m-%dT%H-%M`). If several projects ran, also write
+the run names (`date +%Y-%m-%dT%H-%M`). If several projects ran, also write
 `~/research/reports/<stamp>.md` with just the merged table. This is the answer to "what happened" —
 write it before answering that question in chat.
 
