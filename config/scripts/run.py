@@ -4,8 +4,8 @@
     run.py <project>/experiments/<EXP>.yaml [attempt] [--smoke]
 
 The run directory is created in kiseki's store (`kiseki start`); its kiseki.json is the run's
-state, and kiseki re-reads it on every change. Prints the run directory and returns at once;
-the run continues without the caller.
+state, which kiseki reads again whenever runs are listed. Prints the run directory and returns
+at once; the run continues without the caller.
 Exit 3: the resource is claimed or in use. Exit 4: kiseki did not create the run directory.
 The machine-specific steps are the functions of hooks.py next to env.toml.
 """
@@ -100,11 +100,8 @@ class Run:
             WORK=str(self.project / "work" / self.spec["id"]),
         )
         self.record = {
-            "schema": 1,
-            "tool": TOOL,
+            **json.loads((self.directory / "kiseki.json").read_text()),
             "kind": "experiment",
-            "status": "running",
-            "started": make_timestamp(),
             "ended": None,
             "params": {
                 "project": self.project.name,
@@ -118,15 +115,12 @@ class Run:
             "notes": "",
         }
 
-    def write_record(self, check: bool = False, **changes: Any) -> None:
-        """Update kiseki.json atomically and have kiseki re-read it."""
+    def write_record(self, **changes: Any) -> None:
+        """Update kiseki.json atomically; kiseki reads it again when runs are listed."""
         self.record.update(changes)
         temporary = self.directory / "kiseki.json.tmp"
         temporary.write_text(json.dumps(self.record, indent=2) + "\n")
         temporary.replace(self.directory / "kiseki.json")
-        subprocess.run(
-            ["kiseki", "extract", str(self.directory)], stdout=subprocess.DEVNULL, check=check
-        )
 
     def poll_progress(self) -> None:
         """Record what the progress command prints; raise Abandoned when a rule matches."""
@@ -330,7 +324,7 @@ def main() -> int:
         Path(run.environment["WORK"]).mkdir(parents=True, exist_ok=True)
         for source in (Path(__file__), HOOKS, spec_path):
             shutil.copy2(source, run.directory / "runner")
-        run.write_record(check=True)
+        run.write_record()
         claimed = True
     finally:
         if not claimed:

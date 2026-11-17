@@ -118,8 +118,8 @@ What the runner does, in order:
 2. Creates the run in kiseki: `kiseki start research-orchestrator <name>` prints its directory
    (`$RUN`), named `<project>_<EXP>_<attempt>_<stamp>`. Copies `run.py`, `hooks.py` and the spec
    into its `runner/` as they were at launch and writes `kiseki.json` there, status `running`.
-   After every change to that file it runs `kiseki extract $RUN`, so the record in kiseki is
-   the run's state from launch on, and the only progress signal anyone else can see:
+   kiseki reads that file again whenever runs are listed, so the record in kiseki is the
+   run's state from launch on, and the only progress signal anyone else can see:
 
 ```json
 {
