@@ -24,7 +24,7 @@ parents: [EXP-000]              # optional lineage
 expect: {metric: gpu_compute_ms.p50, relation: "<=", value: 18.0}
 guards:                         # must also hold; usually the project's [[guard]] entries
   - {metric: gpu_compute_ms_min.p50, relation: "<=", value: 2.3}
-provenance: {repos: [~/src/trt-bench]}   # git state recorded in provenance.json
+provenance: {repos: [~/src/trt-bench]}   # a repo's git state; a file or plain directory is hashed
 
 # Optional kill switch for a hung command, not a budget.
 # timeout: 45m

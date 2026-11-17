@@ -1,5 +1,6 @@
 #!/bin/sh
-# Write <run-dir>/provenance.json: host, versions, git state per repo, hashes of given files.
+# Write <run-dir>/provenance.json: host, versions, git state per repo, a hash per given file
+# and per file of a given directory that is not a repo.
 #
 #   provenance.sh <run-dir> [repo-or-file ...]
 #
@@ -55,18 +56,26 @@ def digest(path):
 
 
 repos, files = {}, {}
+
+
+def record(path):
+    try:
+        files[path] = digest(path)
+    except OSError as exc:
+        files[path] = {"error": str(exc)}
+
+
 for t in targets:
     if os.path.isdir(t):
         info = git(t)
         if info:
             repos[os.path.basename(info["root"])] = info
         else:
-            files[t] = {"error": "not a git repo and not a file"}
+            for folder, _, names in sorted(os.walk(t)):
+                for name in sorted(names):
+                    record(os.path.join(folder, name))
     elif os.path.isfile(t):
-        try:
-            files[t] = digest(t)
-        except OSError as exc:
-            files[t] = {"error": str(exc)}
+        record(t)
     else:
         files[t] = {"error": "missing"}
 
