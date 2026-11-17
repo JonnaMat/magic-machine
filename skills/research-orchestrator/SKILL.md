@@ -35,8 +35,9 @@ backlog the human reads; it is not a place to work around the tool in the meanti
 
 ```
 ~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles, and
-                                           # the facts, prefer, references of every project
-~/research/facts.md                        # what sessions learned that holds for every project
+                                           # the prefer and references of every project
+~/research/facts.md                        # what holds for every project: the human's facts
+                                           # and what sessions learned
 ~/research/<project>/project.toml          # objective, metric, baseline, target
 ~/research/<project>/results.tsv           # the whole experiment log, one row per run
 ~/research/<project>/findings.md           # last entry only, unless deciding about it
@@ -111,10 +112,11 @@ Tie-breakers, in order:
 6. **Simplicity** — at equal performance, the simpler change wins. Deleting code for the same
    result is a good outcome.
 
-`prefer` orders the work before these tie-breakers do, and `facts` set the cost term. Both come
-from `env.toml` and `~/research/facts.md` for every project and from `project.toml` for this
-one; the project wins where they disagree. A run that would take days is first cut down to the
-shortest run that can refute it, with a `progress` rule that ends it early.
+`prefer` orders the work before these tie-breakers do, and `facts` set the cost term. For every
+project `prefer` comes from `env.toml` and the facts from `~/research/facts.md`; `project.toml`
+adds this project's own, and the project wins where they disagree. A run that would take days
+is first cut down to the shortest run that can refute it, with a `progress` rule that ends it
+early.
 
 Say why you chose it. "It was easy to automate" is not a reason.
 
