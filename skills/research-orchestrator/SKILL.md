@@ -59,7 +59,7 @@ Load **at most one screen per project**. Never read one project's history to dec
 project.toml      objective, metrics with baseline and target, guards
 results.tsv       date  experiment  resource  metric  baseline  delta  verdict  status  kiseki  note
 findings.md       labelled entries: FACT / OBSERVATION / INTERPRETATION / HYPOTHESIS
-ideas.md          everything worth trying: open, taken up (with the hypothesis id), dropped
+ideas.md          everything worth trying: in progress, open, waiting, done, dropped
 hypotheses/       H-003.md: falsifiable statement, prediction, status, evidence
 experiments/      EXP-001.yaml: one experiment, literal commands, `expect:`
 ```
