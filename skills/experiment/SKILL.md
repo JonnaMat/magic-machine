@@ -141,7 +141,9 @@ What the runner does, in order:
    `progress.jsonl` if the spec has `progress`, `provenance.json`, `runner/` and whatever the
    stages wrote. A retry is a new run and leaves the failed one in place.
 3. Writes `provenance.json`: `scripts/provenance.sh` over the spec's `provenance.repos`, plus the
-   versions from `hooks.py` under `resource`.
+   versions from `hooks.py` under `resource`. The record gets the same: each repository as a
+   `provenance` entry (commit, branch, dirty) and the resource with its versions as `host`, so
+   `kiseki compare <run id> <baseline run id>` lists what differs between two runs.
 4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
    there. Then runs each stage with `bash -c` from the run directory, output appended to
    `$RUN/log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's
