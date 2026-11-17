@@ -224,8 +224,10 @@ with the run id. Update the hypothesis status.
 
 ## Retry and failure triage
 
-- Transient (OOM flake, node failure, ssh drop, device reboot): retry once, new run directory
-  (`-a02`), same spec.
+- Transient (node failure, ssh drop, device reboot): retry once, new run directory (`-a02`),
+  same spec.
+- Out of memory, on the GPU or the host, is not transient: the same model and batch run out
+  again on the same kind of device. Treat it as a wrong spec (below).
 - Repeatable, the machinery is broken (the runner, `hooks.py`, a script the spec calls, a missing
   dependency or path): the executor fixes it, reports the diff and launches the next attempt; two
   fixes at most.
