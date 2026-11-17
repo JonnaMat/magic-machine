@@ -336,7 +336,7 @@ the human what happened.
 
 | Symptom | Meaning | Action |
 | --- | --- | --- |
-| `running*` in `status.sh`: the runner's claim is gone or stale | runner dead | inspect the log tail; set `"status": "failed"` in its `kiseki.json`, retry once |
+| `running*` in `status.sh`: the claim is gone or its process is dead | runner dead | inspect the log tail; set `"status": "failed"` in its `kiseki.json`, remove its claim directory, retry once |
 | `failed`, exit 124 | hit the spec's `timeout` | record as failed; do **not** silently raise it |
 | `abandoned` | the spec's own `abandon_if` rule matched | a result: record it as refuted, do not rerun |
 | `failed` with the same error twice | repeatable breakage | stop retrying; park with the failing line |

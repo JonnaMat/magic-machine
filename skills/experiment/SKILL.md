@@ -133,7 +133,8 @@ What the runner does, in order:
 
    `status` is one of `running | ok | failed | abandoned`; `scripts/status.sh` shows `ok` as
    `done`. The runner holds its resource's claim until the final status is written, so a
-   `running` run whose claim is gone or stale has lost its runner (`running*` in the table).
+   `running` run whose claim is gone, or held by a process that is dead, has lost its runner
+   (`running*` in the table).
    `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator --json`) and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `log` (stdout and stderr, stage by stage), `metrics.json`,
@@ -179,7 +180,7 @@ kiseki ls tag="$EXP"                  # the run, and one row per bench or replay
 Append to `results.tsv` — never rewrite, one row per run:
 
 ```
-2026-11-16T03:12  EXP-001  thor-1  gpu_compute_ms.p50=17.8  21.3  -16%  supported  keep  trt-bench/2026-11-16T031200  AWQ 4-bit, opt level
+2026-11-16T03:12  EXP-001  thor-1  gpu_compute_ms.p50=17.8  21.3  -16%  supported  keep  research-orchestrator/2026-11-16T031210  AWQ 4-bit, opt level
 ```
 
 `status` is `keep`, `discard`, `crash` or `pending`. `verdict` is `supported`, `refuted` or

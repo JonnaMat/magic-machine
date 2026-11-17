@@ -120,14 +120,15 @@ if os.path.isdir(claims_dir):
             "age_s": None if secs is None else int(secs),
             "age": human(secs),
             "stale": pid_dead or (secs is not None and secs > 12 * 3600),
+            "pid_dead": pid_dead,
         })
 
 names = {os.path.basename(p["dir"]): p["name"] for p in projects}
 # a runner holds its resource's claim until it has written the final state
-holders = {c["resource"]: c["fields"].get("run") for c in claims if not c["stale"]}
+holders = {c["resource"]: c["fields"].get("run") for c in claims if not c["pid_dead"]}
 listed = subprocess.run(
     ["kiseki", "ls", "tool=research-orchestrator", "--json", "--limit", "1000000"],
-    capture_output=True, text=True, check=True)
+    stdout=subprocess.PIPE, text=True, check=True)
 for row in json.loads(listed.stdout):
     params = row["params"]
     resource = params.get("resource")
