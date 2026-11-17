@@ -128,8 +128,7 @@ What the runner does, in order:
   "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",
              "resource": "thor-1", "stage": "build"},
   "metrics": {}, "checks": [], "tags": ["my-project", "EXP-001"], "notes": "",
-  "links": [{"rel": "ran",
-             "to": {"tag": ["my-project", "EXP-001"], "tool!": "research-orchestrator"}}]
+  "links": [{"rel": "ran", "to": {"tag": ["my-project", "EXP-001", "a01"]}}]
 }
 ```
 
@@ -137,10 +136,10 @@ What the runner does, in order:
    `done`. The runner holds its resource's claim until the final status is written, so a
    `running` run whose claim is gone, or held by a process that is dead, has lost its runner
    (`running*` in the table). `links` name the runs this one relates to: it `ran` the tool
-   runs ingested with its project and experiment tags (step 6), is `child of` every experiment
-   in the spec's `parents`, and a `retry of` the attempt before it. These are kiseki's link
-   types; it shows them on both runs' pages, there as `run by`, `parent of` and `retried by`
-   (`kiseki ls linked=<run id>`).
+   runs ingested with its project, experiment and attempt as tags (step 6), is `child of` every
+   experiment in the spec's `parents`, and a `retry of` the attempt before it. These are
+   kiseki's link types; it shows them on both runs' pages, there as `run by`, `parent of` and
+   `retried by` (`kiseki ls linked=<run id>`).
    `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator --json`) and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `log` (stdout and stderr, stage by stage), `metrics.json`,
@@ -171,12 +170,12 @@ Once the run is `done`:
    `ptv3-inference-benchmarks`) also gets its own records, straight from the tool's artifacts
    folder. The stage leaves the tool's tree in `$WORK/artifacts/` (`<branch>/...` as the tool
    writes it, engines included), not in the run directory, and its `metrics` read from there.
-   Ingest that tree with the run's tags and report every id it prints (one per bench or
-   replay):
+   Ingest that tree with the run's tags plus its attempt, which is what the run's `ran` link
+   looks for, and report every id it prints (one per bench or replay):
 
 ```bash
 WORK=~/research/<project>/work/$EXP
-kiseki ingest --tool trt-bench --keep --tag <project> --tag "$EXP" "$WORK/artifacts"
+kiseki ingest --tool trt-bench --keep --tag <project> --tag "$EXP" --tag <attempt> "$WORK/artifacts"
 #                ^ or --tool ptv3-inference-benchmarks
 kiseki ls tag="$EXP"                  # the run, and one row per bench or replay
 ```
