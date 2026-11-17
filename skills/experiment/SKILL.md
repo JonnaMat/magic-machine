@@ -138,7 +138,7 @@ What the runner does, in order:
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `log` (stdout and stderr, stage by stage), `metrics.json`,
    `progress.jsonl` if the spec has `progress`, `provenance.json`, `runner/` and whatever the
-   stages wrote. A retry is a new run; nothing in a run is edited afterwards.
+   stages wrote. A retry is a new run and leaves the failed one in place.
 3. Writes `provenance.json`: `scripts/provenance.sh` over the spec's `provenance.repos`, plus the
    versions from `hooks.py` under `resource`.
 4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
