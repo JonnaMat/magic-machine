@@ -72,7 +72,11 @@ Rules:
   anything expensive starts.
 - **`metrics` prints one JSON object of scalar numbers.** It runs after the stage succeeds, with the
   run directory as its working directory, so it can read what the stage left under `$RUN`. Keys
-  use dots: `latency_ms.p50`, `map`, `peak_vram_gb`.
+  use dots: `latency_ms.p50`, `map`, `peak_vram_gb`. A number a tool's kiseki record already has
+  keeps that record's key and adds nothing new: trt-bench's GPU time is `gpu_compute_ms.mean`
+  (`kiseki show <id>` lists a record's keys). When the spec reports it at several levels or
+  variants, name them after the key, `gpu_compute_ms_max.mean` and `gpu_compute_ms_min.mean`,
+  not `max.mean`.
 - **`artifacts` are globs**, relative to the run directory or under `$WORK`, that must resolve to
   at least one file after the stage, or the stage failed. The run directory holds small files
   only: a tool's own output tree goes to `$WORK/artifacts/` (step 6 hands it to kiseki), and
