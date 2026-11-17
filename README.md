@@ -79,4 +79,5 @@ adapters/                  reference cards: known-good command lines per tool
 config/                    env.example.toml (the schema), hooks.example.py (machine-specific steps),
                            scripts/ (run.py runner, status.sh fleet table and --wait, provenance.sh)
 docs/                      decisions.md: why, and what was rejected
+tests/                     test_runs.sh: run.py and status.sh end to end, on a scratch kiseki store
 ```
