@@ -153,11 +153,12 @@ What the runner does, in order:
    leaves the failed one in place.
 3. Records provenance in `kiseki.json`: one `provenance` entry per path in the spec's
    `provenance.repos` (a repository's commit, branch, subject and dirty files; a file's sha256;
-   a directory's, also one inside a repository, as `find . -type f | sort | xargs sha256sum |
-   sha256sum` in it), one for the machine that launched the run (`runner`), one per stage
-   with its command, and the resource with the versions from `hooks.py` as `host`. So
-   `kiseki compare <run id> <baseline run id>` lists what differs between two runs, and a
-   pinned model or input needs no hash file of its own.
+   a directory's, also one inside a repository, as `find . -type f | sed 's#^\./##' |
+   LC_ALL=C sort | xargs -d '\n' sha256sum | sha256sum` in it; a path it cannot read gets an
+   `error`), one for the machine that launched the run (`runner`), one per stage with its
+   command, and the resource with the versions from `hooks.py` as `host`. So `kiseki compare
+   <run id> <baseline run id>` lists what differs between two runs, and a pinned model or input
+   needs no hash file of its own.
 4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
    there. Then runs each stage with `bash -c` from the run directory, output appended to
    `$RUN/run.log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's

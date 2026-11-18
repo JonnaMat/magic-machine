@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import datetime
+import functools
 import glob
 import hashlib
 import importlib.util
@@ -70,11 +71,12 @@ def make_timestamp() -> str:
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def run_git(path: Path, *arguments: str) -> str:
-    """Return what a git command in the repo prints, empty when it fails."""
-    process = subprocess.run(
-        ["git", "-C", str(path), *arguments], capture_output=True, text=True, check=False
-    )
+def read_output(*command: str) -> str:
+    """Return what a command prints, empty when it is missing, fails or takes over 30 s."""
+    try:
+        process = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
     return process.stdout.strip() if process.returncode == 0 else ""
 
 
@@ -87,46 +89,59 @@ def hash_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def describe_repo(path: Path) -> dict[str, Any]:
+    """Return a repo's git state as a provenance entry."""
+    git = functools.partial(read_output, "git", "-C", str(path))
+    entry: dict[str, Any] = {"role": path.name, "path": str(path)}
+    sha = git("rev-parse", "HEAD")
+    if not sha:
+        return {**entry, "error": "git could not read the repository"}
+    changed = git("status", "--porcelain", "--untracked-files=no").splitlines()
+    return {
+        **entry,
+        "repo": git("config", "--get", "remote.origin.url"),
+        "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
+        "sha": sha,
+        "subject": git("log", "-1", "--format=%s"),
+        "dirty": bool(changed),
+        "dirty_files": changed[:25],
+    }
+
+
 def describe_path(written: str) -> dict[str, Any]:
     """Return a provenance entry: a repo's git state, or the sha256 of a file or directory."""
     path = Path(written).expanduser().resolve()
-    root = run_git(path, "rev-parse", "--show-toplevel") if path.is_dir() else ""
-    if root and Path(root) == path:
-        changed = run_git(path, "status", "--porcelain", "--untracked-files=no").splitlines()
-        return {
-            "role": Path(root).name,
-            "path": root,
-            "repo": run_git(path, "config", "--get", "remote.origin.url"),
-            "branch": run_git(path, "rev-parse", "--abbrev-ref", "HEAD"),
-            "sha": run_git(path, "rev-parse", "HEAD"),
-            "subject": run_git(path, "log", "-1", "--format=%s"),
-            "dirty": bool(changed),
-            "dirty_files": changed[:25],
-        }
     entry: dict[str, Any] = {"role": written, "path": str(path)}
-    if path.is_file():
-        return {**entry, "sha256": hash_file(path), "bytes": path.stat().st_size}
-    if path.is_dir():
-        files = sorted(item for item in path.rglob("*") if item.is_file())
-        listing = "".join(f"{hash_file(item)}  {item.relative_to(path)}\n" for item in files)
-        return {
-            **entry,
-            "sha256": hashlib.sha256(listing.encode()).hexdigest(),
-            "files": len(files),
-        }
+    try:
+        if (path / ".git").exists():
+            return describe_repo(path)
+        if path.is_file():
+            return {**entry, "sha256": hash_file(path), "bytes": path.stat().st_size}
+        if path.is_dir():
+            files = sorted(
+                (
+                    item.relative_to(path).as_posix()
+                    for item in path.rglob("*")
+                    if item.is_file() and not item.is_symlink()
+                ),
+                key=str.encode,
+            )
+            listing = "".join(f"{hash_file(path / name)}  {name}\n" for name in files)
+            return {
+                **entry,
+                "sha256": hashlib.sha256(listing.encode()).hexdigest(),
+                "files": len(files),
+            }
+    except OSError as error:
+        return {**entry, "error": str(error)}
     return {**entry, "error": "missing"}
 
 
 def describe_runner() -> dict[str, Any]:
     """Return the machine that launched the run as a provenance entry."""
-    gpu = ""
-    if shutil.which("nvidia-smi"):
-        query = [
-            "nvidia-smi",
-            "--query-gpu=name,driver_version,memory.total",
-            "--format=csv,noheader",
-        ]
-        gpu = subprocess.run(query, capture_output=True, text=True, check=False).stdout.strip()
+    gpu = read_output(
+        "nvidia-smi", "--query-gpu=name,driver_version,memory.total", "--format=csv,noheader"
+    )
     return {
         "role": "runner",
         "host": socket.gethostname(),
@@ -219,8 +234,15 @@ class Run:
 
     def start_section(self, title: str) -> None:
         """Print a section header into run.log and remember the line it is on."""
-        log = self.directory / LOG
-        self.section = 1 + (log.read_text(errors="replace").count("\n") if log.is_file() else 0)
+        lines, last = 0, b"\n"
+        if (self.directory / LOG).is_file():
+            with (self.directory / LOG).open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1 << 20), b""):
+                    lines, last = lines + chunk.count(b"\n"), chunk[-1:]
+        if last != b"\n":
+            print(flush=True)
+            lines += 1
+        self.section = lines + 1
         print(f"== {title}", flush=True)
 
     def write_record(self, **changes: Any) -> None:

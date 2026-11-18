@@ -137,7 +137,7 @@ Smoke test, cheapest first — stop at the first failure:
 5. End the session and start a new one in the projects root. It must find the protocol and that
    run without being told.
 
-Only after (6) is the environment proved. Anything less is a guess.
+Only after (5) is the environment proved. Anything less is a guess.
 
 ## 5. Write an adapter per tool
 
