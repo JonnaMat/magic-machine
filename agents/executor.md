@@ -20,7 +20,7 @@ Otherwise follow this brief exactly.
 2. **Wait** with `scripts/status.sh --wait --only <run directory>`, which returns when your run
    changes state or stalls, then read its `kiseki.json`. The run does not depend on you: if you
    must stop before it ends, report the run path and `state: running`.
-3. When it is `done`, check that `metrics.json`, `provenance.json` and the artifacts exist,
+3. When it is `done`, check that `kiseki.json` has the metrics and the artifacts exist,
    and ingest the tool's own output tree into kiseki when the stages left one
    (`skills/experiment/SKILL.md`, step 6).
 4. Report.
@@ -30,8 +30,7 @@ Otherwise follow this brief exactly.
 When a run fails because the machinery is broken, not the experiment, fix it and launch the next
 attempt (`a02`, `a03`):
 
-- `scripts/run.py`, `scripts/status.sh`, `scripts/provenance.sh` or `hooks.py` crashes or
-  misbehaves;
+- `scripts/run.py`, `scripts/status.sh` or `hooks.py` crashes or misbehaves;
 - the environment lacks something the spec's commands assume: a package, a path, a permission, or
   it holds the claim of a runner that died;
 - a script the spec calls crashes for a reason unrelated to what it measures: a typo, a missing

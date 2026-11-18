@@ -64,8 +64,8 @@ hypotheses/       H-003.md: falsifiable statement, prediction, status, evidence
 experiments/      EXP-001.yaml: one experiment, literal commands, `expect:`
 ```
 
-Runs are not in the project: each one is a directory in kiseki's store (`kiseki.json`, `log`,
-`metrics.json`, `provenance.json`, stage outputs), listed by `scripts/status.sh` and
+Runs are not in the project: each one is a directory in kiseki's store (`kiseki.json`, `run.log`,
+stage outputs), listed by `scripts/status.sh` and
 `kiseki ls tag=<project>`.
 
 `results.tsv` is append-only and is the first thing you read to know what has been tried. Never
@@ -90,7 +90,7 @@ rewrite a row; correct the record with a new row and a note.
 5. **Spec.** Turn the next decision into one experiment (see `skills/experiment/SKILL.md`). Prefer
    the cheapest experiment that changes a decision.
 6. **Dispatch.** Spawn a cold executor with the brief below. One executor per experiment.
-7. **Verify.** A report is a claim. Open `metrics.json`, the artifact and the log yourself; headline
+7. **Verify.** A report is a claim. Open `kiseki.json`, the artifact and the log yourself; headline
    numbers get an independent verifier pass.
 8. **Record and decide.** Append the row, write the finding, update the hypothesis, then choose:
    continue, modify, or stop. Plan the next experiment from the evidence, not the original plan.
@@ -157,7 +157,7 @@ project's conversation:
 ```
 GOAL        one sentence: the decision this unblocks
 INPUTS      absolute paths: experiment spec, repos, checkpoints, baseline run + value
-OUTPUTS     exact paths: run dir, kiseki.json, log, metrics.json, provenance.json, stage outputs
+OUTPUTS     exact paths: run dir, kiseki.json, run.log, stage outputs
 ACCEPTANCE  what "done" means, including the artifact that must exist and the numbers to report
 FORBIDDEN   no spec edits, no new experiments, no interpretation, no commits, no other projects
 ```
@@ -342,7 +342,7 @@ the human what happened.
 | `failed`, exit 124 | hit the spec's `timeout` | record as failed; do **not** silently raise it |
 | `abandoned` | the spec's own `abandon_if` rule matched | a result: record it as refuted, do not rerun |
 | `failed` with the same error twice | repeatable breakage | stop retrying; park with the failing line |
-| `done` but `metrics.json` missing or unparseable | not a result | treat as failed; the executor's report is wrong |
+| `done` but no metrics in `kiseki.json` | not a result | treat as failed; the executor's report is wrong |
 | metric wildly better than baseline | suspect | check provenance first (wrong precision, cached artifact), then rerun |
 | metric identical to 4 significant figures | suspect | same check; a real gain rarely reproduces exactly |
 | claim held by a dead pid | the runner died | release it, note it, retry |

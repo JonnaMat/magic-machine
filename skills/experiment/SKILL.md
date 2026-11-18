@@ -24,7 +24,7 @@ parents: [EXP-000]              # optional lineage
 expect: {metric: gpu_compute_ms.p50, relation: "<=", value: 18.0}
 guards:                         # must also hold; usually the project's [[guard]] entries
   - {metric: gpu_compute_ms_min.p50, relation: "<=", value: 2.3}
-provenance: {repos: [~/src/trt-bench]}   # git state recorded in provenance.json
+provenance: {repos: [~/src/trt-bench, ~/models/encoder.onnx]}  # git state; files, dirs: sha256
 
 # Optional kill switch for a hung command, not a budget.
 # timeout: 45m
@@ -131,7 +131,8 @@ What the runner does, in order:
   "status": "running", "started": "2026-11-16T03:12:10+01:00", "ended": null,
   "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",
              "resource": "thor-1", "stage": "build"},
-  "metrics": {}, "checks": [], "tags": ["my-project", "EXP-001"], "notes": "",
+  "metrics": {}, "checks": [], "messages": [], "tags": ["my-project", "EXP-001"],
+  "notes": "<the spec's question>",
   "links": [{"rel": "ran", "to": {"tag": ["my-project", "EXP-001", "a01"]}}]
 }
 ```
@@ -146,22 +147,25 @@ What the runner does, in order:
    `retried by` (`kiseki ls linked=<run id>`).
    `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator --json`) and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
-   the run directory holds `log` (stdout and stderr, stage by stage), `metrics.json`,
-   `progress.jsonl` if the spec has `progress`, `provenance.json`, `runner/` and whatever the
-   stages wrote. A retry is a new run and leaves the failed one in place.
-3. Writes `provenance.json`: `scripts/provenance.sh` over the spec's `provenance.repos`, plus the
-   versions from `hooks.py` under `resource`. The record gets the same: each repository as a
-   `provenance` entry (commit, branch, dirty) and the resource with its versions as `host`, so
-   `kiseki compare <run id> <baseline run id>` lists what differs between two runs.
+   the run directory holds `run.log` (stdout and stderr, stage by stage), `progress.jsonl` if
+   the spec has `progress`, `runner/` and whatever the stages wrote. A retry is a new run and
+   leaves the failed one in place.
+3. Records provenance in `kiseki.json`: one `provenance` entry per path in the spec's
+   `provenance.repos` (a repository's commit, branch, subject and dirty files; a file's sha256;
+   a directory's, also one inside a repository, as `find . -type f | sort | xargs sha256sum |
+   sha256sum` in it), one for the machine that launched the run (`runner`), one per stage
+   with its command, and the resource with the versions from `hooks.py` as `host`. So
+   `kiseki compare <run id> <baseline run id>` lists what differs between two runs, and a
+   pinned model or input needs no hash file of its own.
 4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
    there. Then runs each stage with `bash -c` from the run directory, output appended to
-   `$RUN/log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's
+   `$RUN/run.log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's
    `artifacts` globs — an empty glob is a failed stage, even if the command exited 0 — and runs
    its `metrics`.
-5. Writes `metrics.json` and, into `kiseki.json`, the metrics, the `checks` of `expect` and
-   `guards` and the final status (`ok`, `failed` with the failure in `notes`, or `abandoned`
-   with the rule in `notes`), and releases the claim, also when a stage fails or the runner
-   is killed.
+5. Writes into `kiseki.json` the metrics, the `checks` of `expect` and `guards` and the final
+   status (`ok`, `failed` or `abandoned`; the failure or the rule as a `messages` entry that
+   points at its section of `run.log`), and releases the claim, also when a stage fails or the
+   runner is killed.
 
 Wait for the end with `scripts/status.sh --wait --only <run directory>`: it blocks until that run
 changes state or stalls, then prints its row. If your shell tool has a time limit, wrap it

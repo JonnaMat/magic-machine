@@ -16,7 +16,7 @@ record and files in [kiseki](https://github.com/JonnaMat/kiseki), which has to b
 2. **One experiment, one metric, one falsifiable threshold.** If you cannot say what result would
    change your mind, it is not an experiment.
 3. **The executor runs commands; it does not invent them.** The commands live in the spec.
-4. **The artifact is the truth.** A `done` is a claim; the number is read from `metrics.json`.
+4. **The artifact is the truth.** A `done` is a claim; the number is read from `kiseki.json`.
 5. **Flat and reversible.** One TSV per project is the log. For code experiments, keep = commit,
    discard = revert. Nothing important lives only in a conversation.
 
@@ -77,6 +77,6 @@ templates/project/         the only thing you copy: `cp -r templates/project ~/r
 scripts/                   this machine's copy of config/scripts/, gitignored; runs use and fix it
 adapters/                  reference cards: known-good command lines per tool
 config/                    env.example.toml (the schema), hooks.example.py (machine-specific steps),
-                           scripts/ (run.py runner, status.sh fleet table and --wait, provenance.sh)
+                           scripts/ (run.py runner, status.sh fleet table and --wait)
 docs/                      decisions.md: why, and what was rejected
 ```
