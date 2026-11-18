@@ -101,6 +101,14 @@ if os.path.isdir(root):
             "baseline": metric.get("baseline"),
         })
 
+def read_command(pid):
+    try:
+        with open("/proc/%s/cmdline" % pid, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return b""
+
+
 claims_dir = os.path.join(root, ".state", "resources")
 if os.path.isdir(claims_dir):
     host = socket.gethostname()
@@ -111,15 +119,18 @@ if os.path.isdir(claims_dir):
         holder = open(holder_path, encoding="utf-8", errors="replace").read().strip() if os.path.isfile(holder_path) else ""
         fields = dict(re.findall(r"(\w+)=(\S+)", holder))
         secs = age_of(datetime.datetime.fromtimestamp(os.path.getmtime(path), UTC).isoformat())
-        pid_dead = (bool(fields.get("pid")) and fields.get("host") == host
-                    and os.path.isdir("/proc") and not os.path.exists("/proc/" + str(fields["pid"])))
+        pid_checkable = (bool(fields.get("pid")) and fields.get("host") == host
+                         and os.path.isdir("/proc"))
+        # dead: the runner exited, or its pid now belongs to another program
+        pid_dead = pid_checkable and b"run.py" not in read_command(fields["pid"])
         claims.append({
             "resource": os.path.basename(path),
             "holder": holder,
             "fields": fields,
             "age_s": None if secs is None else int(secs),
             "age": human(secs),
-            "stale": pid_dead or (secs is not None and secs > 12 * 3600),
+            # a live runner keeps its claim however long it runs (a Slurm job may queue for days)
+            "stale": pid_dead or (not pid_checkable and secs is not None and secs > 12 * 3600),
             "pid_dead": pid_dead,
         })
 
