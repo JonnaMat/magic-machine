@@ -22,9 +22,9 @@ costs, a worry that proved wrong — write it down without being asked: in `~/re
 if it holds for every project, in `facts` in `project.toml` if only for this one. One line, dated
 with `date -u +%F`, with how you know. A path worth pointing at again goes in the same place (in a
 project: `[references]`). When a fact has changed or proves wrong, replace the line, or delete
-it when nothing true is left to say; do not let two disagree. `prefer` is the human's and stays
-theirs, and so is `env.toml`: read it, never write it. A change it needs goes to the human as the
-line to add.
+it when nothing true is left to say; do not let two disagree. `~/research/rules.md` (what makes a
+run invalid, how to order the work) and `prefer` in `project.toml` are the human's, and so is
+`env.toml`: read them, never write them. A change they need goes to the human as the line to add.
 
 An idea for improving a tool — a script, an adapter, the runner, a repository a spec calls —
 goes into `~/research/self_improve.md` the moment you have it, one dated entry each: the tool,
@@ -35,7 +35,9 @@ backlog the human reads; it is not a place to work around the tool in the meanti
 
 ```
 ~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles, and
-                                           # the prefer and references of every project
+                                           # the references of every project
+~/research/rules.md                        # the human's rules for every project: what makes a
+                                           # run invalid, how to order the work (prefer)
 ~/research/facts.md                        # what holds for every project: the human's facts
                                            # and what sessions learned
 ~/research/<project>/project.toml          # objective, metric, baseline, target
@@ -113,7 +115,7 @@ Tie-breakers, in order:
    result is a good outcome.
 
 `prefer` orders the work before these tie-breakers do, and `facts` set the cost term. For every
-project `prefer` comes from `env.toml` and the facts from `~/research/facts.md`; `project.toml`
+project `prefer` comes from `~/research/rules.md` and the facts from `~/research/facts.md`; `project.toml`
 adds this project's own, and the project wins where they disagree. A run that would take days
 is first cut down to the shortest run that can refute it, with a `progress` rule that ends it
 early.

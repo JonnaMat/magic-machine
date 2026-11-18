@@ -16,8 +16,8 @@ constraints = [
 ]
 
 # True things that make experiments cheaper to design: what a full run costs, what is known.
-# Facts that hold for every project go in ~/research/facts.md; `prefer` and `[references]` for
-# every project go in env.toml.
+# Facts that hold for every project go in ~/research/facts.md, `prefer` for every project in
+# ~/research/rules.md, and `[references]` for every project in env.toml.
 facts = [
   # "a full training takes about a week on 8 GPUs",
 ]

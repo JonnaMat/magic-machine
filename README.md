@@ -76,7 +76,8 @@ agents/                    executor, verifier, watcher (model chosen per role in
 templates/project/         the only thing you copy: `cp -r templates/project ~/research/<name>`
 scripts/                   this machine's copy of config/scripts/, gitignored; runs use and fix it
 adapters/                  reference cards: known-good command lines per tool
-config/                    env.example.toml (the schema), hooks.example.py (machine-specific steps),
+config/                    env.example.toml (the schema), rules.example.md (-> ~/research/rules.md),
+                           hooks.example.py (machine-specific steps),
                            scripts/ (run.py runner, status.sh fleet table and --wait)
 docs/                      decisions.md: why, and what was rejected
 ```
