@@ -196,18 +196,32 @@ kiseki ls tag="$EXP"                  # the run, and one row per bench or replay
 
 ## Record (orchestrator, after verification)
 
-Append to `results.tsv` — never rewrite, one row per run:
+The decision goes into the run's own record, so `kiseki ls` answers what has been tried. One
+command with the run's directory (`raw` in `kiseki ls --json`), the decision and a one-line
+note in single quotes (an apostrophe as `'\''`):
 
-```
-2026-11-16T03:12Z  EXP-001  thor-1  gpu_compute_ms.p50=17.8  21.3  -16%  supported  keep  research-orchestrator/2026-11-16T031210  AWQ 4-bit, opt level
+```bash
+python3 - <run directory> keep 'AWQ 4-bit, opt level' <<'EOF'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1]) / "kiseki.json"
+decision, note, *verdict = sys.argv[2:]
+record = json.loads(path.read_text())
+record["params"]["decision"] = decision
+if verdict:
+    record["params"]["verdict"] = verdict[0]
+record["notes"] = f"{record.get('notes') or ''}\n\n{note}".strip()
+path.write_text(json.dumps(record, indent=2) + "\n")
+EOF
 ```
 
-`status` is `keep`, `discard`, `crash` or `pending`. `verdict` is `supported`, `refuted` or
-`inconclusive`; a run whose spec had no `expect` (baseline, canary, diagnostic) is `no-verdict`
-and is not a finding. Read both from `checks`: `keep` needs `expect` and every guard to hold. A
-guard nobody has measured yet makes the row `pending`; the linked experiment that measures it
-adds the row that settles both. An `abandoned` run is `refuted` and `discard`, with the rule in
-the note.
+The decision is `keep`, `discard`, `crash` or `pending`. The verdict is `supported`, `refuted`
+or `inconclusive`; a run whose spec had no `expect` (baseline, canary, diagnostic) is
+`no-verdict` and is not a finding. Read both from `checks`: `keep` needs `expect` and every
+guard to hold. A verdict that overrides `checks` (the device was contended, the engine was the
+wrong one) is the fourth argument, with the reason in the note. A guard nobody has measured
+yet makes the decision `pending`; the linked experiment that measures it settles both, so
+record the pending run's decision again then. An `abandoned` run is `discard` with verdict
+`refuted`, the rule in the note.
 
 Then one entry in `findings.md`, labelled (`FACT` / `OBSERVATION` / `INTERPRETATION` / `HYPOTHESIS`),
 with the run id. Update the hypothesis: its Status line and `params.verdict`.
@@ -220,7 +234,7 @@ with the run id. Update the hypothesis: its Status line and `params.verdict`.
 - **Configuration experiments** (precision, graph flags, pruning ratios) need no git state; the spec
   plus provenance is the state.
 - **Crash:** fix only obvious breakage (typo, missing import) and rerun once. A design that cannot
-  run is a `crash` row and a note; do not nurse it for hours.
+  run is recorded as `crash` with a note; do not nurse it for hours.
 
 ## Retry and failure triage
 
