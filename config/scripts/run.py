@@ -4,8 +4,8 @@
     run.py <project>/experiments/<EXP>.yaml [attempt] [--smoke]
 
 The run directory is created in kiseki's store (`kiseki start`); its kiseki.json is the run's
-state, which kiseki reads again whenever runs are listed. Prints the run directory and returns
-at once; the run continues without the caller.
+state, which kiseki reads again whenever runs are listed, and run.log its output. Prints the run
+directory and returns at once; the run continues without the caller.
 Exit 3: the resource is claimed or in use. Exit 4: kiseki did not create the run directory.
 The machine-specific steps are the functions of hooks.py next to env.toml.
 """
@@ -15,12 +15,15 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import datetime
+import functools
 import glob
+import hashlib
 import importlib.util
 import json
 import math
 import operator
 import os
+import platform
 import re
 import shutil
 import signal
@@ -36,11 +39,21 @@ from typing import Any, Callable
 
 import yaml
 
-SCRIPTS = Path(__file__).resolve().parent
 ENV = Path(os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml")
 HOOKS = ENV.expanduser().with_name("hooks.py")
+LOG = "run.log"
 SMOKE_TIMEOUT = "5m"
 TOOL = "research-orchestrator"
+ENV_KEYS = (
+    "CUDA_VISIBLE_DEVICES",
+    "CUDA_HOME",
+    "TRT_VERSION",
+    "TENSORRT_VERSION",
+    "NVIDIA_VISIBLE_DEVICES",
+    "SLURM_JOB_ID",
+    "SLURM_PARTITION_NAME",
+    "OMP_NUM_THREADS",
+)
 POLL_SECONDS = 60
 SECONDS_PER_UNIT = {"s": 1, "m": 60, "h": 3600}
 RELATIONS: dict[str, Callable[[float, float], bool]] = {
@@ -56,6 +69,89 @@ RELATIONS: dict[str, Callable[[float, float], bool]] = {
 def make_timestamp() -> str:
     """Return the current time in UTC as an ISO string ending in Z."""
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def read_output(*command: str) -> str:
+    """Return what a command prints, empty when it is missing, fails or takes over 30 s."""
+    try:
+        process = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return process.stdout.strip() if process.returncode == 0 else ""
+
+
+def hash_file(path: Path) -> str:
+    """Return the hex sha256 of a file."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def describe_repo(path: Path) -> dict[str, Any]:
+    """Return a repo's git state as a provenance entry."""
+    git = functools.partial(read_output, "git", "-C", str(path))
+    entry: dict[str, Any] = {"role": path.name, "path": str(path)}
+    sha = git("rev-parse", "HEAD")
+    if not sha:
+        return {**entry, "error": "git could not read the repository"}
+    changed = git("status", "--porcelain", "--untracked-files=no").splitlines()
+    return {
+        **entry,
+        "repo": git("config", "--get", "remote.origin.url"),
+        "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
+        "sha": sha,
+        "subject": git("log", "-1", "--format=%s"),
+        "dirty": bool(changed),
+        "dirty_files": changed[:25],
+    }
+
+
+def describe_path(written: str) -> dict[str, Any]:
+    """Return a provenance entry: a repo's git state, or the sha256 of a file or directory."""
+    path = Path(written).expanduser().resolve()
+    entry: dict[str, Any] = {"role": written, "path": str(path)}
+    try:
+        if (path / ".git").exists():
+            return describe_repo(path)
+        if path.is_file():
+            return {**entry, "sha256": hash_file(path), "bytes": path.stat().st_size}
+        if path.is_dir():
+            files = sorted(
+                (
+                    item.relative_to(path).as_posix()
+                    for item in path.rglob("*")
+                    if item.is_file() and not item.is_symlink()
+                ),
+                key=str.encode,
+            )
+            listing = "".join(f"{hash_file(path / name)}  {name}\n" for name in files)
+            return {
+                **entry,
+                "sha256": hashlib.sha256(listing.encode()).hexdigest(),
+                "files": len(files),
+            }
+    except OSError as error:
+        return {**entry, "error": str(error)}
+    return {**entry, "error": "missing"}
+
+
+def describe_runner() -> dict[str, Any]:
+    """Return the machine that launched the run as a provenance entry."""
+    gpu = read_output(
+        "nvidia-smi", "--query-gpu=name,driver_version,memory.total", "--format=csv,noheader"
+    )
+    return {
+        "role": "runner",
+        "host": socket.gethostname(),
+        "user": os.environ.get("USER", ""),
+        "kernel": platform.platform(),
+        "python": platform.python_version(),
+        "cwd": os.getcwd(),
+        **({"gpu": "; ".join(gpu.splitlines())} if gpu else {}),
+        **{key: os.environ[key] for key in ENV_KEYS if key in os.environ},
+    }
 
 
 def load_hooks() -> ModuleType:
@@ -106,6 +202,7 @@ class Run:
     environment: dict[str, str] = dataclasses.field(init=False)
     record: dict[str, Any] = dataclasses.field(init=False)
     next_poll: float = dataclasses.field(init=False, default=0.0)
+    section: int = dataclasses.field(init=False, default=1)
 
     def __post_init__(self) -> None:
         self.environment = dict(
@@ -125,13 +222,28 @@ class Run:
                 "experiment": self.spec["id"],
                 "attempt": self.attempt,
                 "resource": self.spec["resource"],
+                **({"hypothesis": self.spec["hypothesis"]} if self.spec.get("hypothesis") else {}),
             },
             "metrics": {},
             "checks": [],
             "tags": [self.project.name, self.spec["id"]],
             "links": list_links(self.spec, self.attempt, self.project.name),
-            "notes": "",
+            "messages": [],
+            "notes": (self.spec.get("question") or "").strip(),
         }
+
+    def start_section(self, title: str) -> None:
+        """Print a section header into run.log and remember the line it is on."""
+        lines, last = 0, b"\n"
+        if (self.directory / LOG).is_file():
+            with (self.directory / LOG).open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1 << 20), b""):
+                    lines, last = lines + chunk.count(b"\n"), chunk[-1:]
+        if last != b"\n":
+            print(flush=True)
+            lines += 1
+        self.section = lines + 1
+        print(f"== {title}", flush=True)
 
     def write_record(self, **changes: Any) -> None:
         """Update kiseki.json atomically; kiseki reads it again when runs are listed."""
@@ -210,33 +322,23 @@ class Run:
         return parsed
 
     def execute(self, versions: dict[str, str]) -> tuple[int, str | None]:
-        """Write provenance, run the smoke test and the stages; return exit code and failure."""
-        repos = (self.spec.get("provenance") or {}).get("repos", [])
-        subprocess.run(
-            ["sh", str(SCRIPTS / "provenance.sh"), str(self.directory), *repos], check=True
-        )
-        provenance_path = self.directory / "provenance.json"
-        provenance = json.loads(provenance_path.read_text())
-        provenance["resource"] = versions
-        provenance_path.write_text(json.dumps(provenance, indent=2) + "\n")
+        """Record provenance, run the smoke test and the stages; return exit code and failure."""
+        paths = (self.spec.get("provenance") or {}).get("repos", [])
+        commands = [("smoke", self.spec["smoke"])] if self.smoke else []
+        commands += [(f"stage {stage['name']}", stage["run"]) for stage in self.spec["stages"]]
         self.write_record(
             host={"name": self.spec["resource"], **versions},
             provenance=[
-                {
-                    "role": name,
-                    "repo": repo["remote"],
-                    "branch": repo["branch"],
-                    "sha": repo["commit"],
-                    "dirty": repo["dirty"],
-                }
-                for name, repo in provenance["repos"].items()
+                *(describe_path(path) for path in paths),
+                describe_runner(),
+                *({"role": role, "command": command} for role, command in commands),
             ],
         )
 
         if self.smoke:
             self.record["params"]["stage"] = "smoke"
             self.write_record()
-            print("== smoke", flush=True)
+            self.start_section("smoke")
             code = self.run_command(self.spec["smoke"], SMOKE_TIMEOUT)
             if code:
                 return code, f"smoke: exit {code}"
@@ -246,7 +348,7 @@ class Run:
             name = stage["name"]
             self.record["params"]["stage"] = name
             self.write_record()
-            print(f"== stage {name}", flush=True)
+            self.start_section(f"stage {name}")
             code = self.run_command(stage["run"], self.spec.get("timeout"), watch=True)
             if code:
                 return code, f"stage {name}: exit {code}"
@@ -259,7 +361,6 @@ class Run:
                 if parsed is None:
                     return 1, f"stage {name}: metrics is not one JSON object of numbers"
                 metrics.update(parsed)
-        (self.directory / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
         conditions = [("expect", self.spec["expect"])] if self.spec.get("expect") else []
         conditions += [("guard", guard) for guard in self.spec.get("guards", [])]
         checks = [
@@ -279,31 +380,39 @@ class Run:
 def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
     """Detach, execute the run, record how it ended and release the claim."""
     code: int | None
-    failure: str | None
-    state, note = "failed", ""
+    reason: str | None
+    state, level = "failed", "error"
     try:
         os.setsid()
         (claim / "holder").write_text(
             f"exp={run.spec['id']} run={run.directory} host={socket.gethostname()} "
             f"pid={os.getpid()} at={make_timestamp()}\n"
         )
-        log = os.open(run.directory / "log", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+        log = os.open(run.directory / LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
         os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
         os.dup2(log, 1)
         os.dup2(log, 2)
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-        code, failure = run.execute(versions)
+        code, reason = run.execute(versions)
         state = "failed" if code else "ok"
     except Abandoned as rule:
-        state, code, failure, note = "abandoned", None, None, f"abandoned: {rule}"
-        print(note, flush=True)
+        state, code, level, reason = "abandoned", None, "warning", f"abandoned: {rule}"
+        print(reason, flush=True)
     except SystemExit:
-        code, failure = 143, "runner killed"
+        code, reason = 143, "runner killed"
     except Exception as error:
+        run.start_section("error")
         traceback.print_exc()
-        code, failure = 1, f"{type(error).__name__}: {error}"
+        code, reason = 1, f"{type(error).__name__}: {error}"
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    run.write_record(status=state, ended=make_timestamp(), notes=failure or note)
+    message = {
+        "level": level,
+        "text": reason,
+        "count": 1,
+        "file": f"raw/{LOG}",
+        "line": run.section,
+    }
+    run.write_record(status=state, ended=make_timestamp(), messages=[message] if reason else [])
     shutil.rmtree(claim, ignore_errors=True)
     return code or 0
 

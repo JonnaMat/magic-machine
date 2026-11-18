@@ -24,7 +24,7 @@ Compare against what you reported last time. Report **only**:
 
 - a run that changed state (`running -> done|failed|abandoned`, new `running`);
 - a `running` run that is `stalled`: its runner no longer holds the resource's claim;
-- a run with `state: done` but no `metrics.json`;
+- a run with `state: done` but no metrics in its `kiseki.json`;
 - a resource claim marked `stale`: its runner is gone, or it is held from another host for 12 h;
 - a metric that is missing, non-numeric, zero, or more than 3× better than the baseline.
 
