@@ -62,16 +62,59 @@ project.toml      objective, metrics with baseline and target, guards
 results.tsv       date  experiment  resource  metric  baseline  delta  verdict  status  kiseki  note
 findings.md       labelled entries: FACT / OBSERVATION / INTERPRETATION / HYPOTHESIS
 ideas.md          everything worth trying: in progress, open, waiting, done, dropped
-hypotheses/       H-003.md: falsifiable statement, prediction, status, evidence
 experiments/      EXP-001.yaml: one experiment, literal commands, `expect:`
 ```
 
-Runs are not in the project: each one is a directory in kiseki's store (`kiseki.json`, `run.log`,
-stage outputs), listed by `scripts/status.sh` and
+Runs and hypotheses (below) are not in the project: each one is a directory in kiseki's store
+(`kiseki.json`, `run.log`, stage outputs), listed by `scripts/status.sh` and
 `kiseki ls tag=<project>`.
 
 `results.tsv` is append-only and is the first thing you read to know what has been tried. Never
 rewrite a row; correct the record with a new row and a note.
+
+## Hypotheses
+
+A hypothesis is a record in kiseki, not a file in the project: kind `hypothesis`, its text a
+Markdown file in the record's directory, edited like any file.
+
+Create it with one command, so an interrupted session leaves no half record:
+
+```bash
+dir=$(kiseki start research-orchestrator <project>_H-003) && python3 - "$dir" <project> H-003 <<'EOF'
+import json, pathlib, sys
+directory, project, hypothesis = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
+record |= {"kind": "hypothesis", "status": "ok", "notes_file": f"{hypothesis}.md",
+           "params": {"project": project, "hypothesis": hypothesis, "verdict": "open"},
+           "tags": [project, hypothesis]}
+(directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
+print(directory)
+EOF
+```
+
+`kiseki ls kind=hypothesis tag=<project> --json` lists them later; `raw` is each one's directory.
+In it, write `H-003.md`:
+
+```markdown
+# H-003 — <short title>
+
+**Statement.** <One falsifiable sentence with a number and a relation.>
+
+**Prediction.** If `<change>`, then `<metric>` `<relation>` `<value>` on `<resource>`, because
+`<mechanism>`.
+
+**Refuted if.** `<metric>` `<relation>` `<value>`, or the artifact cannot be produced at all.
+
+**Status.** <The verdict in one sentence, with the experiments that settled it.>
+
+**If refuted.** <What that rules out, and what it points to instead.>
+```
+
+`verdict` (in `kiseki.json`) is `open`, `testing`, `supported`, `refuted` or `abandoned`;
+change it together with the Status line. The record's `status` stays `ok`. The runs that tested
+it are its `tested by` links (each spec names `hypothesis: H-003`), so there is no evidence table
+to keep; `kiseki ls param.project=<project> param.hypothesis=H-003` lists the hypothesis and its
+runs (ids restart per project).
 
 ## The loop
 
@@ -84,9 +127,10 @@ rewrite a row; correct the record with a new row and a note.
    is reached. A limit that is not being pushed is a `[[guard]]`. Each has its own measured
    baseline. The human states each as `measure`; you choose its `name`, the key your experiment's
    `metrics:` prints, and write it into `project.toml` with the baseline experiment.
-3. **Hypothesize.** One falsifiable statement per file: metric, relation, threshold, and what would
-   refute it. Refuted hypotheses stay; they are the record of what not to retry. Every experiment
-   names the hypothesis it tests; every hypothesis has a status and the runs that tested it.
+3. **Hypothesize.** One falsifiable statement per hypothesis record: metric, relation,
+   threshold, and what would refute it. Refuted hypotheses stay; they are the record of what not
+   to retry. Every experiment names the hypothesis it tests; every hypothesis has a status and the
+   runs that tested it.
 4. **Baseline.** No variant without a measured baseline on the same resource, method and versions.
    A number from another device or TRT build is not a baseline.
 5. **Spec.** Turn the next decision into one experiment (see `skills/experiment/SKILL.md`). Prefer
@@ -246,7 +290,7 @@ this stretch before launching, and refuse rather than exceed — saying which nu
 This session normally runs unattended for hours and the human drops in with an idea or a question.
 Treat that as intake, not as a switch into a different mode.
 
-- **Write it down first.** The message becomes a hypothesis file, a draft spec, or a priority note
+- **Write it down first.** The message becomes a hypothesis, a draft spec, or a priority note
   before you answer anything. A good idea that only exists in the transcript is lost when the
   context turns over.
 - **Do not preempt a run in flight.** The new idea joins the queue and is ranked against it. Cancel
@@ -302,7 +346,7 @@ while not stop():
 - **Keep the queue non-empty.** Below two ready specs, spend the time writing more (a `designer`
   subagent on the weakest hypothesis) or run a cheap diagnostic that reduces uncertainty. Idle is a
   failure mode, not a rest.
-- **Write as you go.** `results.tsv`, `findings.md` and `hypotheses/` are updated after each run,
+- **Write as you go.** `results.tsv`, `findings.md` and the hypotheses are updated after each run,
   not reconstructed afterwards.
 
 ### Waking up

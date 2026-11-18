@@ -98,7 +98,8 @@ Rules:
   stage that submits to a scheduler cancels its job when it is terminated.
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
   that tests nothing in particular is a way of avoiding a decision. The record carries it as
-  `params.hypothesis`, so `kiseki ls param.hypothesis=H-003` lists every run that tested it.
+  `params.hypothesis` and a `tests` link to the hypothesis record, so `kiseki ls
+  param.project=<project> param.hypothesis=H-003` lists every run that tested it.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
 
 ## Execute (executor)
@@ -143,10 +144,11 @@ What the runner does, in order:
    `running` run whose claim is gone, or held by a process that is dead, has lost its runner
    (`running*` in the table). `links` name the runs this one relates to: it `ran` the tool
    runs ingested with its project, experiment and attempt as tags (step 6), is `child of` every
-   experiment in the spec's `parents`, and a `retry of` the attempt before it. These are
-   kiseki's link types; it shows them on both runs' pages, there as `run by`, `parent of` and
-   `retried by` (`kiseki ls linked=<run id>`).
-   `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator --json`) and
+   experiment in the spec's `parents`, a `retry of` the attempt before it, and `tests` the spec's
+   hypothesis. These are kiseki's link types; it shows them on both runs' pages, there as
+   `run by`, `parent of`, `retried by` and `tested by` (`kiseki ls linked=<run id>`).
+   `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator kind=experiment
+   --json`) and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `run.log` (stdout and stderr, stage by stage), `progress.jsonl` if
    the spec has `progress`, `runner/` and whatever the stages wrote. A retry is a new run and
@@ -208,7 +210,7 @@ adds the row that settles both. An `abandoned` run is `refuted` and `discard`, w
 the note.
 
 Then one entry in `findings.md`, labelled (`FACT` / `OBSERVATION` / `INTERPRETATION` / `HYPOTHESIS`),
-with the run id. Update the hypothesis status.
+with the run id. Update the hypothesis: its Status line and `params.verdict`.
 
 ## Keep / discard / crash
 
