@@ -97,7 +97,8 @@ Rules:
   `abandoned`. Write the rule before the run: it is `expect` for a run not worth finishing. A
   stage that submits to a scheduler cancels its job when it is terminated.
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
-  that tests nothing in particular is a way of avoiding a decision.
+  that tests nothing in particular is a way of avoiding a decision. The record carries it as
+  `params.hypothesis`, so `kiseki ls param.hypothesis=H-003` lists every run that tested it.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
 
 ## Execute (executor)
@@ -130,7 +131,7 @@ What the runner does, in order:
   "schema": 1, "tool": "research-orchestrator", "kind": "experiment",
   "status": "running", "started": "2026-11-16T03:12:10+01:00", "ended": null,
   "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",
-             "resource": "thor-1", "stage": "build"},
+             "resource": "thor-1", "hypothesis": "H-003", "stage": "build"},
   "metrics": {}, "checks": [], "messages": [], "tags": ["my-project", "EXP-001"],
   "notes": "<the spec's question>",
   "links": [{"rel": "ran", "to": {"tag": ["my-project", "EXP-001", "a01"]}}]

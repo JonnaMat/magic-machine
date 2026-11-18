@@ -207,6 +207,7 @@ class Run:
                 "experiment": self.spec["id"],
                 "attempt": self.attempt,
                 "resource": self.spec["resource"],
+                **({"hypothesis": self.spec["hypothesis"]} if self.spec.get("hypothesis") else {}),
             },
             "metrics": {},
             "checks": [],
