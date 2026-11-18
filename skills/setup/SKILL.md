@@ -20,8 +20,9 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
   changed since, show `diff -ru config/scripts scripts` and let the human say what to take.
 - Change `hooks.py` and adapters in place and show the diff before you write. Never copy an
   example over an existing file, and never replace an implemented `hooks.py`.
-- Keep what the human told an earlier run (`invalid_run` entries, caps, `prefer`) until they take it
-  back. An entry you cannot trace to the human is a question to them, not a deletion.
+- Keep what the human told an earlier run (the rules in `rules.md`, caps) until they take it
+  back. An `env.toml` that still has `invalid_run` or `prefer` predates `rules.md`: move them
+  there, one dated line each, and show the human the lines to delete from `env.toml`. An entry you cannot trace to the human is a question to them, not a deletion.
 - Create no new project, and repeat the smoke test only for a resource or tool that changed.
 
 ## 1. Find out by command, then ask the rest
@@ -60,12 +61,13 @@ Show what you found as a filled-in draft of `env.toml` and `hooks.py`. Then ask,
 what is left:
 
 1. Which hosts are shared with other people, and whether any is open only on request.
-2. What makes a measurement invalid on each target. Write down what the human names, nothing else.
+2. What makes a measurement invalid on each target, for `rules.md`. Write down what the human
+   names, nothing else.
 3. For each tool, whether the command you found is the one they run, and what it needs that the
    checkout does not show.
 4. Caps, or `-1` for none.
-5. What holds for every project: `prefer` and `[references]` for `env.toml`, and facts, which go
-   into `~/research/facts.md`, one dated line each.
+5. What holds for every project: `prefer` for `rules.md`, `[references]` for `env.toml`, and
+   facts, which go into `~/research/facts.md`, one dated line each.
 6. Under which permission mode the session runs while nobody is there to approve a command.
 
 ## 2. Write the config
@@ -76,8 +78,11 @@ is not true for this machine — the file is the schema, so there is no example 
 it.
 
 Keep it short. If a value is unknown, leave it at its `-1` / empty default and list it as an open
-question — do not invent a plausible value that will be trusted later. `invalid_run` holds the
-example's general entries and what the human named for their targets; add none of your own.
+question — do not invent a plausible value that will be trusted later.
+
+On a first run, also copy `config/rules.example.md` to `<paths.projects>/rules.md`. Its "Invalid
+run" section holds the example's general entries and what the human named for their targets,
+"Prefer" what they named for every project; add none of your own.
 
 On a first run, copy `config/hooks.example.py` next to it as `hooks.py` and implement its two
 functions from the commands that answered in step 1, one case per resource in `env.toml`; an
