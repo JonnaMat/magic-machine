@@ -41,16 +41,16 @@ backlog the human reads; it is not a place to work around the tool in the meanti
 ~/research/facts.md                        # what holds for every project: the human's facts
                                            # and what sessions learned
 ~/research/<project>/project.toml          # objective, metric, baseline, target
-~/research/<project>/results.tsv           # the whole experiment log, one row per run
 ~/research/<project>/findings.md           # last entry only, unless deciding about it
 ~/research/<project>/ideas.md              # what is open; the human adds to it at any time
 ~/research/<project>/state/decisions/      # anything parked for the human
 ```
 
-then the fleet in one command:
+then the fleet and what has been tried:
 
 ```bash
 scripts/status.sh            # paths are relative to this repo: env.toml paths.repo
+kiseki ls tool=research-orchestrator kind=experiment tag=<project> --limit 1000000 --json
 ```
 
 Load **at most one screen per project**. Never read one project's history to decide about another.
@@ -59,7 +59,6 @@ Load **at most one screen per project**. Never read one project's history to dec
 
 ```
 project.toml      objective, metrics with baseline and target, guards
-results.tsv       date  experiment  resource  metric  baseline  delta  verdict  status  kiseki  note
 findings.md       labelled entries: FACT / OBSERVATION / INTERPRETATION / HYPOTHESIS
 ideas.md          everything worth trying: in progress, open, waiting, done, dropped
 experiments/      EXP-001.yaml: one experiment, literal commands, `expect:`
@@ -69,8 +68,10 @@ Runs and hypotheses (below) are not in the project: each one is a directory in k
 (`kiseki.json`, `run.log`, stage outputs), listed by `scripts/status.sh` and
 `kiseki ls tag=<project>`.
 
-`results.tsv` is append-only and is the first thing you read to know what has been tried. Never
-rewrite a row; correct the record with a new row and a note.
+The `kiseki ls` above is the first thing you read to know what has been tried: each run with
+its params, your `decision` on it once recorded (see `skills/experiment/SKILL.md`), and its
+metrics; `kiseki show <id>` adds its checks and notes. Correct a decision in its record, with
+the reason added to the notes.
 
 ## Hypotheses
 
@@ -141,8 +142,9 @@ runs (ids restart per project).
 6. **Dispatch.** Spawn a cold executor with the brief below. One executor per experiment.
 7. **Verify.** A report is a claim. Open `kiseki.json`, the artifact and the log yourself; headline
    numbers get an independent verifier pass.
-8. **Record and decide.** Append the row, write the finding, update the hypothesis, then choose:
-   continue, modify, or stop. Plan the next experiment from the evidence, not the original plan.
+8. **Record and decide.** Record the decision in the run's record, write the finding, update
+   the hypothesis, then choose: continue, modify, or stop. Plan the next experiment from the
+   evidence, not the original plan.
 
 ## Choosing what to run
 
@@ -318,8 +320,8 @@ the session lives, and to leave a record that reads well whenever the human look
 
 1. `scripts/status.sh` — no `running` run older than its resource `ttl`, no stale claim.
 2. The tree is unambiguous: nothing uncommitted, no half-reverted worktree.
-3. `results.tsv` ends with a baseline row for every resource in use. No baseline → the first
-   experiment is the baseline.
+3. Every resource in use has a recorded baseline run. No baseline → the first experiment is
+   the baseline.
 4. At least three ready specs, or the hypotheses to write them. One spec is not a stretch.
 5. Caps known and written down before spending any of them.
 6. `state/decisions/` items are genuinely non-blocking.
@@ -337,19 +339,19 @@ while not stop():
     claim resource + run dir        # on failure, try another spec
     dispatch one cold executor
     verify the artifact
-    append results.tsv, write the finding, update the hypothesis
+    record the decision, write the finding, update the hypothesis
     decide: continue | modify | drop the direction
     write the next spec from the evidence
 ```
 
 - **One experiment in flight per resource**, as many in parallel as there are free resources.
 - **Plan from results, not from the plan.** The queue is a proposal; re-rank after every result.
-- **Never queue the same experiment twice.** A second row is only allowed as a new attempt of a
+- **Never queue the same experiment twice.** A second run is only allowed as a new attempt of a
   failed run (`-a02`).
 - **Keep the queue non-empty.** Below two ready specs, spend the time writing more (a `designer`
   subagent on the weakest hypothesis) or run a cheap diagnostic that reduces uncertainty. Idle is a
   failure mode, not a rest.
-- **Write as you go.** `results.tsv`, `findings.md` and the hypotheses are updated after each run,
+- **Write as you go.** The decision, `findings.md` and the hypotheses are updated after each run,
   not reconstructed afterwards.
 
 ### Waking up
@@ -380,8 +382,8 @@ cheapest model in `env.toml: models.watcher`.
 - If the watcher dies, the state on disk is the record: restart it with the same brief.
 - The watcher never edits, launches, or interprets.
 
-If this session dies, resume from `status.sh`, the last `results.tsv` row, and the queue. Do not ask
-the human what happened.
+If this session dies, resume from `status.sh`, the `kiseki ls` above (a finished run without a
+`decision` is not recorded yet), and the queue. Do not ask the human what happened.
 
 ### Triage
 
@@ -419,7 +421,7 @@ Do **not** stop because a run finished, the queue emptied, it has been a long ti
 was refuted. Refutation is progress — write the next spec.
 
 On stop, let in-flight runs finish if they are inside `ttl`. Never kill a run to end cleanly; list
-it as `running` in the report and add its row when it lands.
+it as `running` in the report and record its decision when it lands.
 
 ## Reporting
 
