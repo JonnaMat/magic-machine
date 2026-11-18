@@ -25,10 +25,8 @@ for claim in fleet["claims"]:
     print(claim["resource"], claim["stale"])
 '
     }
-    # kiseki ls can fail for a moment (two processes refreshing a run): retry a poll once.
-    poll() { list_states "$@" || { sleep 30; list_states "$@"; }; }
-    first=$(poll "$@")
-    while [ "$(poll "$@")" = "$first" ] && printf '%s\n' "$first" | grep -q ' running False$'; do
+    first=$(list_states "$@")
+    while [ "$(list_states "$@")" = "$first" ] && printf '%s\n' "$first" | grep -q ' running False$'; do
         sleep 30
     done
 fi
@@ -103,6 +101,14 @@ if os.path.isdir(root):
             "baseline": metric.get("baseline"),
         })
 
+def read_command(pid):
+    try:
+        with open("/proc/%s/cmdline" % pid, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return b""
+
+
 claims_dir = os.path.join(root, ".state", "resources")
 if os.path.isdir(claims_dir):
     host = socket.gethostname()
@@ -115,7 +121,8 @@ if os.path.isdir(claims_dir):
         secs = age_of(datetime.datetime.fromtimestamp(os.path.getmtime(path), UTC).isoformat())
         pid_checkable = (bool(fields.get("pid")) and fields.get("host") == host
                          and os.path.isdir("/proc"))
-        pid_dead = pid_checkable and not os.path.exists("/proc/" + str(fields["pid"]))
+        # dead: the runner exited, or its pid now belongs to another program
+        pid_dead = pid_checkable and b"run.py" not in read_command(fields["pid"])
         claims.append({
             "resource": os.path.basename(path),
             "holder": holder,
