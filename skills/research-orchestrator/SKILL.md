@@ -50,7 +50,7 @@ then the fleet and what has been tried:
 
 ```bash
 scripts/status.sh            # paths are relative to this repo: env.toml paths.repo
-kiseki ls tool=research-orchestrator kind=experiment tag=<project> --json
+kiseki ls tool=research-orchestrator kind=experiment tag=<project> --limit 1000000 --json
 ```
 
 Load **at most one screen per project**. Never read one project's history to decide about another.

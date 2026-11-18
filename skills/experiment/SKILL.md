@@ -197,31 +197,31 @@ kiseki ls tag="$EXP"                  # the run, and one row per bench or replay
 ## Record (orchestrator, after verification)
 
 The decision goes into the run's own record, so `kiseki ls` answers what has been tried. One
-command with the run's directory (`raw` in `kiseki ls --json`), the decision and a one-line
-note in single quotes (an apostrophe as `'\''`):
+command with the run's directory (`raw` in `kiseki ls --json`), the decision, the verdict and
+a one-line note in single quotes (an apostrophe as `'\''`):
 
 ```bash
-python3 - <run directory> keep 'AWQ 4-bit, opt level' <<'EOF'
+python3 - <run directory> keep supported 'AWQ 4-bit, opt level' <<'EOF'
 import json, pathlib, sys
 path = pathlib.Path(sys.argv[1]) / "kiseki.json"
-decision, note, *verdict = sys.argv[2:]
+decision, verdict, note = sys.argv[2:]
 record = json.loads(path.read_text())
-record["params"]["decision"] = decision
-if verdict:
-    record["params"]["verdict"] = verdict[0]
+record["params"].update(decision=decision, verdict=verdict)
 record["notes"] = f"{record.get('notes') or ''}\n\n{note}".strip()
-path.write_text(json.dumps(record, indent=2) + "\n")
+temporary = path.with_name("kiseki.json.tmp")
+temporary.write_text(json.dumps(record, indent=2) + "\n")
+temporary.replace(path)
 EOF
 ```
 
 The decision is `keep`, `discard`, `crash` or `pending`. The verdict is `supported`, `refuted`
 or `inconclusive`; a run whose spec had no `expect` (baseline, canary, diagnostic) is
 `no-verdict` and is not a finding. Read both from `checks`: `keep` needs `expect` and every
-guard to hold. A verdict that overrides `checks` (the device was contended, the engine was the
-wrong one) is the fourth argument, with the reason in the note. A guard nobody has measured
-yet makes the decision `pending`; the linked experiment that measures it settles both, so
-record the pending run's decision again then. An `abandoned` run is `discard` with verdict
-`refuted`, the rule in the note.
+guard to hold; a check nobody could measure is `inconclusive`. When you overrule `checks` (the
+device was contended, the engine was the wrong one), say why in the note. A guard nobody has
+measured yet makes the decision `pending`; the linked experiment that measures it settles both,
+so record the pending run again then. An `abandoned` run is `discard` with verdict `refuted`,
+the rule in the note. A run's `verdict` and a hypothesis's share a name: filter with `kind=`.
 
 Then one entry in `findings.md`, labelled (`FACT` / `OBSERVATION` / `INTERPRETATION` / `HYPOTHESIS`),
 with the run id. Update the hypothesis: its Status line and `params.verdict`.
