@@ -98,7 +98,8 @@ Rules:
   stage that submits to a scheduler cancels its job when it is terminated.
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
   that tests nothing in particular is a way of avoiding a decision. The record carries it as
-  `params.hypothesis`, so `kiseki ls param.hypothesis=H-003` lists every run that tested it.
+  `params.hypothesis` and a `tests` link to the hypothesis record, so `kiseki ls
+  param.hypothesis=H-003` lists every run that tested it.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
 
 ## Execute (executor)
@@ -208,7 +209,7 @@ adds the row that settles both. An `abandoned` run is `refuted` and `discard`, w
 the note.
 
 Then one entry in `findings.md`, labelled (`FACT` / `OBSERVATION` / `INTERPRETATION` / `HYPOTHESIS`),
-with the run id. Update the hypothesis status.
+with the run id. Update the hypothesis: its Status line and `params.verdict`.
 
 ## Keep / discard / crash
 

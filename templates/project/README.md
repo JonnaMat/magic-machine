@@ -10,7 +10,6 @@ One research question, its evidence, and every run that produced it.
 | `state/decisions/` | orchestrator | **answer these** — they are the only thing blocking it |
 | `notes/` | you and orchestrator | working notes; what holds beyond a run goes into `facts` |
 | `ideas.md` | you and orchestrator | add an idea whenever you have one |
-| `hypotheses/` | orchestrator | read; refuted ones stay |
 | `experiments/` | orchestrator | read; immutable once run |
 | `results.tsv` | orchestrator | read only — append-only |
 | `findings.md` | orchestrator | read — this is the evidence |
@@ -18,9 +17,8 @@ One research question, its evidence, and every run that produced it.
 | `reports/` | orchestrator | read |
 
 `state/decisions/`, `notes/` and `reports/` appear the first time something is written into them.
-`experiments/` and `hypotheses/` are here from the start with a note on what goes in them: one
-spec per design, one file per hypothesis. The runs themselves are in kiseki
-(`kiseki ls tag=<project>`).
+`experiments/` is here from the start with a note on what goes in it: one spec per design. The
+runs and the hypotheses are in kiseki (`kiseki ls tag=<project>`); refuted hypotheses stay.
 
 Everything else is evidence and working state. If you find yourself editing it, the method is
 leaking into your hands — tell the orchestrator what to change instead.

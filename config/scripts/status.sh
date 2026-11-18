@@ -138,7 +138,8 @@ names = {os.path.basename(p["dir"]): p["name"] for p in projects}
 # a runner holds its resource's claim until it has written the final state
 holders = {c["resource"]: c["fields"].get("run") for c in claims if not c["pid_dead"]}
 listed = subprocess.run(
-    ["kiseki", "ls", "tool=research-orchestrator", "--json", "--limit", "1000000"],
+    ["kiseki", "ls", "tool=research-orchestrator", "kind!=hypothesis", "--json",
+     "--limit", "1000000"],
     stdout=subprocess.PIPE, text=True, check=True)
 for row in json.loads(listed.stdout):
     params = row["params"]
