@@ -4,8 +4,7 @@
 #   status.sh             the table
 #   status.sh --json      the same as JSON (what a watcher reads)
 #   status.sh --only DIR  only the runs of DIR, a project directory or one run directory
-#   status.sh --wait      block until a listed run changes state or stalls, then print the table;
-#                         a poll that fails (kiseki briefly unavailable) is retried, not reported
+#   status.sh --wait      block until a listed run changes state or stalls, then print the table
 #
 # Runs come from kiseki (`kiseki ls tool=research-orchestrator`); projects and claims from
 # $RO_PROJECTS (default ~/research). Needs python3 and kiseki on PATH.
@@ -26,12 +25,11 @@ for claim in fleet["claims"]:
     print(claim["resource"], claim["stale"])
 '
     }
-    # A poll that fails (kiseki ls exiting non-zero for a moment) is not a change: try again.
-    until first=$(list_states "$@"); do sleep 30; done
-    while printf '%s\n' "$first" | grep -q ' running False$'; do
+    # kiseki ls can fail for a moment (two processes refreshing a run): retry a poll once.
+    poll() { list_states "$@" || { sleep 30; list_states "$@"; }; }
+    first=$(poll "$@")
+    while [ "$(poll "$@")" = "$first" ] && printf '%s\n' "$first" | grep -q ' running False$'; do
         sleep 30
-        now=$(list_states "$@") || continue
-        [ "$now" = "$first" ] || break
     done
 fi
 
@@ -105,24 +103,6 @@ if os.path.isdir(root):
             "baseline": metric.get("baseline"),
         })
 
-def read_ttls():
-    """Return resource -> ttl in seconds from env.toml's [resources]; unknown ones get 12 h."""
-    path = os.path.expanduser(os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml")
-    try:
-        with open(path, "rb") as fh:
-            resources = (tomllib.load(fh) if tomllib else {}).get("resources", {})
-    except (OSError, ValueError):
-        return {}
-    units = {"s": 1, "m": 60, "h": 3600, "d": 86400}
-    ttls = {}
-    for name, resource in resources.items():
-        ttl = str(resource.get("ttl", ""))
-        if ttl[:-1].replace(".", "", 1).isdigit() and ttl[-1:] in units:
-            ttls[name] = float(ttl[:-1]) * units[ttl[-1]]
-    return ttls
-
-
-ttls = read_ttls()
 claims_dir = os.path.join(root, ".state", "resources")
 if os.path.isdir(claims_dir):
     host = socket.gethostname()
@@ -133,20 +113,17 @@ if os.path.isdir(claims_dir):
         holder = open(holder_path, encoding="utf-8", errors="replace").read().strip() if os.path.isfile(holder_path) else ""
         fields = dict(re.findall(r"(\w+)=(\S+)", holder))
         secs = age_of(datetime.datetime.fromtimestamp(os.path.getmtime(path), UTC).isoformat())
-        local = bool(fields.get("pid")) and fields.get("host") == host and os.path.isdir("/proc")
-        pid_dead = local and not os.path.exists("/proc/" + str(fields["pid"]))
-        pid_alive = local and not pid_dead
+        pid_checkable = (bool(fields.get("pid")) and fields.get("host") == host
+                         and os.path.isdir("/proc"))
+        pid_dead = pid_checkable and not os.path.exists("/proc/" + str(fields["pid"]))
         claims.append({
             "resource": os.path.basename(path),
             "holder": holder,
             "fields": fields,
             "age_s": None if secs is None else int(secs),
             "age": human(secs),
-            # A runner that is alive holds its claim for as long as its run lasts (a Slurm job
-            # may wait days in the queue); age decides only when the pid cannot be checked.
-            "stale": pid_dead or (not pid_alive and secs is not None
-                                  and secs > ttls.get(os.path.basename(path), 12 * 3600)),
-            "pid_alive": pid_alive,
+            # a live runner keeps its claim however long it runs (a Slurm job may queue for days)
+            "stale": pid_dead or (not pid_checkable and secs is not None and secs > 12 * 3600),
             "pid_dead": pid_dead,
         })
 

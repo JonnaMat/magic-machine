@@ -25,7 +25,7 @@ Compare against what you reported last time. Report **only**:
 - a run that changed state (`running -> done|failed|abandoned`, new `running`);
 - a `running` run that is `stalled`: its runner no longer holds the resource's claim;
 - a run with `state: done` but no `metrics.json`;
-- a resource claim whose `holder` pid is gone, or a claim older than its `ttl`;
+- a resource claim marked `stale` (its `holder` pid is gone);
 - a metric that is missing, non-numeric, zero, or more than 3× better than the baseline.
 
 Nothing else. Not progress, not stage names, not "still running", not a summary of how things are
