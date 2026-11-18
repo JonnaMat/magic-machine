@@ -6,8 +6,8 @@
 #   status.sh --only DIR  only the runs of DIR, a project directory or one run directory
 #   status.sh --wait      block until a listed run changes state or stalls, then print the table
 #
-# Runs come from kiseki (`kiseki ls tool=research-orchestrator`); projects and claims from
-# $RO_PROJECTS (default ~/research). Needs python3 and kiseki on PATH.
+# Runs come from kiseki (`kiseki ls tool=research-orchestrator kind=experiment`); projects and
+# claims from $RO_PROJECTS (default ~/research). Needs python3 and kiseki on PATH.
 
 set -eu
 
@@ -138,7 +138,7 @@ names = {os.path.basename(p["dir"]): p["name"] for p in projects}
 # a runner holds its resource's claim until it has written the final state
 holders = {c["resource"]: c["fields"].get("run") for c in claims if not c["pid_dead"]}
 listed = subprocess.run(
-    ["kiseki", "ls", "tool=research-orchestrator", "kind!=hypothesis", "--json",
+    ["kiseki", "ls", "tool=research-orchestrator", "kind=experiment", "--json",
      "--limit", "1000000"],
     stdout=subprocess.PIPE, text=True, check=True)
 for row in json.loads(listed.stdout):

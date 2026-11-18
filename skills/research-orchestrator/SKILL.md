@@ -77,12 +77,23 @@ rewrite a row; correct the record with a new row and a note.
 A hypothesis is a record in kiseki, not a file in the project: kind `hypothesis`, its text a
 Markdown file in the record's directory, edited like any file.
 
+Create it with one command, so an interrupted session leaves no half record:
+
 ```bash
-dir=$(kiseki start research-orchestrator <project>_H-003)   # prints the record's directory
-kiseki ls kind=hypothesis tag=<project> --json               # `raw` is each one's directory
+dir=$(kiseki start research-orchestrator <project>_H-003) && python3 - "$dir" <project> H-003 <<'EOF'
+import json, pathlib, sys
+directory, project, hypothesis = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
+record |= {"kind": "hypothesis", "status": "ok", "notes_file": f"{hypothesis}.md",
+           "params": {"project": project, "hypothesis": hypothesis, "verdict": "open"},
+           "tags": [project, hypothesis]}
+(directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
+print(directory)
+EOF
 ```
 
-In that directory, write `H-003.md`:
+`kiseki ls kind=hypothesis tag=<project> --json` lists them later; `raw` is each one's directory.
+In it, write `H-003.md`:
 
 ```markdown
 # H-003 — <short title>
@@ -99,18 +110,11 @@ In that directory, write `H-003.md`:
 **If refuted.** <What that rules out, and what it points to instead.>
 ```
 
-and add to the `kiseki.json` that `kiseki start` wrote, keeping its `started`:
-
-```json
-"kind": "hypothesis", "status": "ok", "notes_file": "H-003.md",
-"params": {"project": "<project>", "hypothesis": "H-003", "verdict": "open"},
-"tags": ["<project>", "H-003"]
-```
-
-`verdict` is `open`, `testing`, `supported`, `refuted` or `abandoned`; change it together with
-the Status line. The record's `status` stays `ok`. The runs that tested it are its `tested by`
-links (each spec names `hypothesis: H-003`), so there is no evidence table to keep; `kiseki ls
-param.hypothesis=H-003` lists the hypothesis and its runs.
+`verdict` (in `kiseki.json`) is `open`, `testing`, `supported`, `refuted` or `abandoned`;
+change it together with the Status line. The record's `status` stays `ok`. The runs that tested
+it are its `tested by` links (each spec names `hypothesis: H-003`), so there is no evidence table
+to keep; `kiseki ls param.project=<project> param.hypothesis=H-003` lists the hypothesis and its
+runs (ids restart per project).
 
 ## The loop
 
