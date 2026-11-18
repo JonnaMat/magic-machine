@@ -219,6 +219,7 @@ class Run:
         self.record = {
             **json.loads((self.directory / "kiseki.json").read_text()),
             "kind": "experiment",
+            "name": f"{self.spec['id']} {self.attempt}",
             "ended": None,
             "params": {
                 "project": self.project.name,

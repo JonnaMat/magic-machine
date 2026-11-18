@@ -129,7 +129,7 @@ What the runner does, in order:
 
 ```json
 {
-  "schema": 1, "tool": "research-orchestrator", "kind": "experiment",
+  "schema": 1, "tool": "research-orchestrator", "kind": "experiment", "name": "EXP-001 a01",
   "status": "running", "started": "2026-11-16T03:12:10+01:00", "ended": null,
   "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",
              "resource": "thor-1", "hypothesis": "H-003", "stage": "build"},

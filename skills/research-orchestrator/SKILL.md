@@ -80,11 +80,13 @@ Markdown file in the record's directory, edited like any file.
 Create it with one command, so an interrupted session leaves no half record:
 
 ```bash
-dir=$(kiseki start research-orchestrator <project>_H-003) && python3 - "$dir" <project> H-003 <<'EOF'
+dir=$(kiseki start research-orchestrator <project>_H-003) &&
+  python3 - "$dir" <project> H-003 "<short title>" <<'EOF'
 import json, pathlib, sys
-directory, project, hypothesis = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+directory, project, hypothesis, title = pathlib.Path(sys.argv[1]), *sys.argv[2:5]
 record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
 record |= {"kind": "hypothesis", "status": "ok", "notes_file": f"{hypothesis}.md",
+           "name": f"{hypothesis} — {title}",
            "params": {"project": project, "hypothesis": hypothesis, "verdict": "open"},
            "tags": [project, hypothesis]}
 (directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
