@@ -27,7 +27,7 @@ except this file and the template.
 - **State the artifact.** The file the command writes is what `metrics:` reads. An adapter without
   an artifact path is useless.
 - **State what invalidates a measurement.** Busy device, wrong clocks, different TRT, different
-  driver. Those go in `env.toml: invalid_run` too.
+  driver. Those go in `~/research/rules.md` ("Invalid run") too.
 - **Update on change.** When a flag or path changes, edit the adapter in the same session. A stale
   adapter produces a crashed run.
 
