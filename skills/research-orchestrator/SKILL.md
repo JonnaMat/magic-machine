@@ -77,16 +77,17 @@ rewrite a row; correct the record with a new row and a note.
 A hypothesis is a record in kiseki, not a file in the project: kind `hypothesis`, its text a
 Markdown file in the record's directory, edited like any file.
 
-Create it with one command, so an interrupted session leaves no half record:
+Create it with one command, so an interrupted session leaves no half record. The title goes in
+single quotes, an apostrophe in it as `'\''`:
 
 ```bash
 dir=$(kiseki start research-orchestrator <project>_H-003) &&
-  python3 - "$dir" <project> H-003 "<short title>" <<'EOF'
+  python3 - "$dir" <project> H-003 '<short title>' <<'EOF'
 import json, pathlib, sys
-directory, project, hypothesis, title = pathlib.Path(sys.argv[1]), *sys.argv[2:5]
+directory, project, hypothesis, *title = pathlib.Path(sys.argv[1]), *sys.argv[2:]
 record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
 record |= {"kind": "hypothesis", "status": "ok", "notes_file": f"{hypothesis}.md",
-           "name": f"{hypothesis} — {title}",
+           "name": " — ".join([hypothesis, *title]),
            "params": {"project": project, "hypothesis": hypothesis, "verdict": "open"},
            "tags": [project, hypothesis]}
 (directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
