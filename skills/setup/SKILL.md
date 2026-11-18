@@ -90,9 +90,9 @@ unknown resource raises. `scripts/run.py` calls both before every launch and ref
 while one still raises `NotImplementedError`.
 
 Propose the permissions the unattended session needs — the repo's scripts, ssh to the hosts in
-`env.toml`, the tool repos, writes under the projects root — and a deny for `git push` and for
-edits of `env.toml` (Claude Code: `Edit(<absolute path of env.toml>)`). Write them to the
-runtime's settings only on a yes.
+`env.toml`, the tool repos, writes under the projects root — and a deny for edits of `env.toml`
+(Claude Code: `Edit(<absolute path of env.toml>)`). Write them to the runtime's settings only on
+a yes.
 
 ## 3. Verify with commands, not with assumptions
 
