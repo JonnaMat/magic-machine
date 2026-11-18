@@ -11,21 +11,21 @@ One research question, its evidence, and every run that produced it.
 | `notes/` | you and orchestrator | working notes; what holds beyond a run goes into `facts` |
 | `ideas.md` | you and orchestrator | add an idea whenever you have one |
 | `experiments/` | orchestrator | read; immutable once run |
-| `results.tsv` | orchestrator | read only — append-only |
 | `findings.md` | orchestrator | read — this is the evidence |
 | `work/` | the experiments' stages | don't touch: checkpoints the attempts of one experiment share |
 | `reports/` | orchestrator | read |
 
 `state/decisions/`, `notes/` and `reports/` appear the first time something is written into them.
 `experiments/` is here from the start with a note on what goes in it: one spec per design. The
-runs and the hypotheses are in kiseki (`kiseki ls tag=<project>`); refuted hypotheses stay.
+runs, with the orchestrator's decision on each, and the hypotheses are in kiseki
+(`kiseki ls tag=<project>`); refuted hypotheses stay.
 
 Everything else is evidence and working state. If you find yourself editing it, the method is
 leaking into your hands — tell the orchestrator what to change instead.
 
 ## Rules
 
-- `results.tsv` and `findings.md` are append-only. Correct a wrong row with a new row.
+- `findings.md` is append-only.
 - No variant without a measured baseline on the same resource, method and versions.
 - One experiment answers one question, and says what result would refute it.
 - This directory is **not** a git repository. Code experiments run in a worktree of the tool's repo.
