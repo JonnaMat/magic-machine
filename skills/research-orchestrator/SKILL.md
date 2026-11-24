@@ -28,13 +28,14 @@ human's, and so is `env.toml`: read them, never write them. A change they need g
 as the line to add.
 
 An idea for improving a tool goes out the moment you have it, with what gets in the way, the
-change you propose and where you hit it (run id, file); do not work around the tool meanwhile.
+change you propose and where you hit it (run id, file).
 
 - **kiseki or research-orchestrator**, and the change helps every project: hand it to an
-  `implementer` subagent so it does not hold up the loop. A small change it opens as a pull
-  request, has a fresh subagent review the diff and fixes what that finds; it merges where
-  `rules.md` lets it act alone, else the pull request waits for the human. Anything bigger it
-  files as an issue there. Merged is not deployed: the human updates the machines.
+  `implementer` subagent so it does not hold up the loop. A small change (no new command, record
+  field or page element) it opens as a pull request, runs the repo's tests, has a fresh subagent
+  review the diff, fixes what that finds and reviews again; it merges where `rules.md` lets it act
+  alone, else the pull request waits for the human. Anything bigger it files as an issue there.
+  Merged is not deployed: the human updates the machines.
 - **Any other tool** (a script, an adapter, a repository a spec calls): one dated entry in
   `~/research/self_improve.md`, the backlog the human reads.
 
@@ -227,7 +228,7 @@ FORBIDDEN   no spec edits, no new experiments, no interpretation, no commits, no
 | `verifier` | independently re-read a headline number; must not be the author |
 | `watcher` | poll the fleet and report transitions; cheapest model available |
 | `designer` | turn one hypothesis into 2–4 costed competing specs (only when you would otherwise guess) |
-| `implementer` | a code or adapter change, or fixing a broken run; hands back a patch you review |
+| `implementer` | a code or adapter change, or fixing a broken run; hands back a patch you review (a kiseki or orchestrator idea: its own pull request, above) |
 | `analyst` | reduce a pile of artifacts to a table, with the anomaly list |
 | `scout` | literature or existing-implementation search; must return citations |
 
