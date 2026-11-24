@@ -26,10 +26,16 @@ it when nothing true is left to say; do not let two disagree. `~/research/rules.
 run invalid, how to order the work) and `prefer` in `project.toml` are the human's, and so is
 `env.toml`: read them, never write them. A change they need goes to the human as the line to add.
 
-An idea for improving a tool — a script, an adapter, the runner, a repository a spec calls —
-goes into `~/research/self_improve.md` the moment you have it, one dated entry each: the tool,
-what gets in the way, the change you propose, and where you hit it (run id, file). It is the
-backlog the human reads; it is not a place to work around the tool in the meantime.
+An idea for improving a tool goes out the moment you have it, with what gets in the way, the
+change you propose and where you hit it (run id, file); do not work around the tool meanwhile.
+
+- **kiseki or research-orchestrator**, and the change helps every project: hand it to an
+  `implementer` subagent so it does not hold up the loop. A small change it opens as a pull
+  request, has a fresh subagent review the diff and fixes what that finds; it merges where
+  `rules.md` lets it act alone, else the pull request waits for the human. Anything bigger it
+  files as an issue there. Merged is not deployed: the human updates the machines.
+- **Any other tool** (a script, an adapter, a repository a spec calls): one dated entry in
+  `~/research/self_improve.md`, the backlog the human reads.
 
 ## Read first
 

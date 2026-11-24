@@ -24,6 +24,8 @@ the caps and the project's own files.
 - for a repository under `github.com/<you>`: make the change on a branch named as that repository
   names its own, push that branch and open a pull request for the human to review; never a commit
   on its default branch
+- for `<you>/kiseki` and `<you>/research-orchestrator`: squash-merge your own pull request once a
+  fresh review of its diff finds nothing
 
 ## Ask first
 
