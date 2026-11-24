@@ -159,8 +159,8 @@ What the runner does, in order:
    LC_ALL=C sort | xargs -d '\n' sha256sum | sha256sum` in it; a path it cannot read gets an
    `error`), one for the machine that launched the run (`runner`), one per stage with its
    command, and the resource with the versions from `hooks.py` as `host`. So kiseki's
-   comparison of a run with its baseline lists what differs between the two, and a pinned model or input
-   needs no hash file of its own.
+   comparison of a run with its baseline lists what differs between the two, and a pinned model
+   or input needs no hash file of its own.
 4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
    there. Then runs each stage with `bash -c` from the run directory, output appended to
    `$RUN/run.log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's
@@ -184,7 +184,8 @@ Once the run is `done`:
    writes it, engines included), not in the run directory, and its `metrics` read from there.
    Ingest that tree (`~/research/<project>/work/<EXP>/artifacts`) into kiseki as a copy, tagged
    with the project, the experiment and the attempt, which is what the run's `ran` link looks
-   for (`kiseki ingest --help`), and report every id it prints (one per bench or replay).
+   for (`kiseki ingest --help`), naming the tool when kiseki does not detect it, and report every
+   id it prints (one per bench or replay). A line `skip ...` means nothing was taken in: report it.
    Listing the experiment's tag then shows the run and one row per bench or replay.
 
 7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
