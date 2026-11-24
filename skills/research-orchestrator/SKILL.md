@@ -240,9 +240,10 @@ FORBIDDEN   no spec edits, no new experiments, no interpretation, no commits, no
 | `scout` | literature or existing-implementation search; must return citations |
 | `staff-researcher` | senior review of direction and method (below); the strongest model |
 
-The first two carry the loop. The rest are optional and earn their cost only when the work is
-bigger than one context or genuinely parallel — an `analyst` reading 40 logs is worth it; a
-`designer` for one obvious next step is not.
+The first two carry the loop, and the `staff-researcher` reviews each report (below). The rest
+are optional and earn their cost only when the work is bigger than one context or genuinely
+parallel — an `analyst` reading 40 logs is worth it; a `designer` for one obvious next step is
+not.
 
 Model per role comes from `env.toml: models:`. Do not spawn an agent to answer what one command
 answers.
@@ -435,11 +436,13 @@ it as `running` in the report and record its decision when it lands.
 
 ## Staff review
 
-After each report, and after every ten recorded runs of a project, spawn the `staff-researcher`
-(model `env.toml: models.staff`) with the project directory and the latest report. Its
-`directions` go into `ideas.md`, marked `(staff)`, and are ranked like any other idea; check its
-`critique` against the runs before acting on it, and record what you change because of it as a
-finding; its `improve` lines take the self-improvement path above. It advises; you decide.
+After each report, spawn the `staff-researcher` (model `env.toml: models.staff-researcher`) with
+the project directory and that report, and save its answer beside the report as
+`<stamp>.staff.md`. Its `directions` go into `ideas.md`, marked `(staff <date>)`, and are ranked
+like any other idea; check its `critique` against the runs before acting on it, and write what
+you change because of it into `findings.md` as an `INTERPRETATION`; its `improve` lines take the
+self-improvement path above. Before an experiment that costs more than a few GPU-hours you may
+also give it the spec to attack. It advises; you decide.
 
 ## Reporting
 
