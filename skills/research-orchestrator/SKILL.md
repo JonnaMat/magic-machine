@@ -95,7 +95,8 @@ single quotes, an apostrophe in it as `'\''`:
 
 ```bash
 dir=$(python3 - <project> H-003 \
-    '{"metric": "gpu_compute_ms.p50", "relation": "<=", "value": 18.0, "resource": "thor-1"}' \
+    '{"metric": "gpu_compute_ms.p50", "relation": "<=", "value": 18.0, "resource": "thor-1",
+      "baseline": 21.3, "spread": 0.4}' \
     '<short title>' <<'EOF'
 import json, pathlib, subprocess, sys
 project, hypothesis, prediction, *title = sys.argv[1:]
@@ -116,9 +117,12 @@ EOF
 ```
 
 `prediction` is the Prediction line below as JSON, the keys of a spec's `expect` plus the
-resource; a spec that tests the hypothesis copies it into its `expect`, or says in its question
-why it differs. kiseki lists hypotheses later (kind `hypothesis`, tag `<project>`); in its JSON
-`raw` is each one's directory. In it, write `H-003.md`:
+resource, and the metric's `baseline` and `spread` from `project.toml` once they are measured
+(kiseki shades baseline ± spread on the hypothesis's chart; update them in the record when the
+baseline is remeasured). A spec that tests the hypothesis copies metric, relation and value into
+its `expect`, or says in its question why it differs. kiseki lists hypotheses later (kind
+`hypothesis`, tag `<project>`); in its JSON `raw` is each one's directory. In it, write
+`H-003.md`:
 
 ```markdown
 # H-003 — <short title>
