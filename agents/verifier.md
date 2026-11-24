@@ -25,14 +25,19 @@ The run directory, the metric name, the claimed value, and the baseline it is co
    not a result.
 4. **Consistency.** Do the metrics in `kiseki.json` match the artifact? Does it say `ok` only
    after the artifact was written? Do the stage logs show the command in the spec, unchanged?
-5. **Baseline.** Was the baseline measured on the same resource, method and versions? If not, say so
-   and treat the delta as unavailable.
+5. **Baseline.** Was the baseline measured on the same resource, method and versions, with the
+   variant's budget (steps, wall time, search trials)? If not, say so and treat the delta as
+   unavailable. Is the gain over the baseline larger than the baseline's `spread` in
+   `project.toml`? If not, it is noise: `inconclusive`.
 6. **Invalid run.** Check the run against the "Invalid run" section of `~/research/rules.md`
    (busy resource, versions, missing artifact, and what the human named for this target). A run
    that violates one is not a result, whatever its number: answer `inconclusive` and name the rule.
 7. **Plausibility.** Compare against the spec's `expect` and `guards`, recomputed from your own
    value and not read from `checks`, and against the physical bound (memory bandwidth, peak FLOPS,
    device power). A 10× win is a bug or a different measurement.
+8. **Alternative.** Name the most likely other explanation for the result that this run cannot
+   rule out (a warm cache, a different input size, a clock or power mode, fewer iterations), and
+   what would rule it out.
 
 ## Output
 
@@ -42,6 +47,7 @@ metric: <name> = <your value>   (reported <value>, difference <%>)
 baseline: <value> from <run id>   (comparable: yes|no, because <reason>)
 expect: <relation> <value> -> supported | refuted | inconclusive
 provenance: <ok | gaps: ...>
+alternative: <the other explanation, and the run that would rule it out>
 artifact: <path>   checked: <what you actually opened>
 note: <one line, only if something is off>
 ```
