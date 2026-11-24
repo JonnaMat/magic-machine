@@ -34,8 +34,9 @@ change you propose and where you hit it (run id, file).
   `implementer` subagent so it does not hold up the loop. A small change (no new command, record
   field or page element) it opens as a pull request, runs the repo's tests, has a fresh subagent
   review the diff, fixes what that finds and reviews again; it merges where `rules.md` lets it act
-  alone, else the pull request waits for the human. Anything bigger it files as an issue there.
-  Merged is not deployed: the human updates the machines.
+  alone, else the pull request waits for the human. Anything bigger it files as an issue there,
+  where `rules.md` lets it, else as an entry in `~/research/self_improve.md`. Merged is not
+  deployed: the human updates the machines.
 - **Any other tool** (a script, an adapter, a repository a spec calls): one dated entry in
   `~/research/self_improve.md`, the backlog the human reads.
 
