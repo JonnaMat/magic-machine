@@ -184,7 +184,7 @@ def list_links(spec: dict[str, Any], attempt: str, project: str) -> list[dict[st
         tested = {**target, "kind": "hypothesis", "param.hypothesis": spec["hypothesis"]}
         links.append({"rel": "tests", "to": tested})
     links += [
-        {"rel": "child of", "to": {**target, "param.experiment": parent}}
+        {"rel": "child of", "to": {**target, "kind": "experiment", "param.experiment": parent}}
         for parent in spec.get("parents") or []
     ]
     numbered = re.fullmatch(r"(\D*)(\d+)", attempt)
@@ -454,7 +454,9 @@ def main() -> int:
     spec = yaml.safe_load(spec_path.read_text())
     resource = spec["resource"]
     projects = Path(os.environ.get("RO_PROJECTS") or "~/research").expanduser()
-    project = projects / spec["project"]
+    project = projects / spec.get("project", "")
+    if not spec.get("project") or not project.is_dir():
+        parser.error(f"the spec's project {spec.get('project')!r} is no directory in {projects}")
     args.attempt = args.attempt or name_next_attempt(project.name, spec["id"])
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H-%MZ")
     name = f"{project.name}_{spec['id']}_{args.attempt}_{stamp}"

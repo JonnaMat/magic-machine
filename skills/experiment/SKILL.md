@@ -15,11 +15,9 @@ directory. Create the record with one command (the hypothesis `-` for a baseline
 diagnostic; the question in single quotes, an apostrophe as `'\''`):
 
 ```bash
-dir=$(kiseki start research-orchestrator <project>_EXP-001) &&
-  python3 - "$dir" <project> EXP-001 H-003 '<the question>' <<'EOF'
-import json, pathlib, sys
-directory, project, experiment, hypothesis, question = pathlib.Path(sys.argv[1]), *sys.argv[2:]
-record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
+dir=$(python3 - <project> EXP-001 H-003 '<the question>' <<'EOF'
+import json, pathlib, subprocess, sys
+project, experiment, hypothesis, question = sys.argv[1:]  # checked before anything is created
 params = {"project": project, "experiment": experiment}
 links = []
 if hypothesis != "-":
@@ -27,15 +25,21 @@ if hypothesis != "-":
     tested = {"tool": "research-orchestrator", "kind": "hypothesis",
               "param.project": project, "param.hypothesis": hypothesis}
     links.append({"rel": "tests", "to": tested})
+started = subprocess.run(["kiseki", "start", "research-orchestrator", f"{project}_{experiment}"],
+                         capture_output=True, text=True, check=True)
+directory = pathlib.Path(started.stdout.split()[-1])
+record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
 record |= {"kind": "spec", "status": "ok", "name": f"{experiment} — {question}",
            "notes": question, "params": params, "tags": [project, experiment], "links": links}
 (directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
 print(directory)
 EOF
+)
 ```
 
-Then write the spec into that directory, `$dir/EXP-001.yaml`. kiseki lists specs later (kind
-`spec`, tag `<project>`); in its JSON `raw` is each one's directory.
+Then write the spec into that directory, `$dir/EXP-001.yaml`. A failure before the record exists
+creates nothing; one after it leaves a record to `kiseki rm` before the next try. kiseki lists specs
+later (kind `spec`, tag `<project>`); in its JSON `raw` is each one's directory.
 
 ```yaml
 schema: 1
@@ -124,7 +128,8 @@ Rules:
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
   that tests nothing in particular is a way of avoiding a decision. The record carries it as
   `params.hypothesis` and a `tests` link to the hypothesis record, so filtering kiseki
-  on the params `project` and `hypothesis` lists every run that tested it.
+  on the params `project` and `hypothesis` lists the hypothesis, its specs and every run that
+  tested it.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
 
 ## Execute (executor)

@@ -59,7 +59,8 @@ change you propose and where you hit it (run id, file).
 
 then the fleet (`scripts/status.sh`; paths are relative to this repo, `env.toml` `paths.repo`)
 and what has been tried: every experiment run of the project in kiseki (tool
-`research-orchestrator`, kind `experiment`, tag `<project>`), as JSON and without a row limit.
+`research-orchestrator`, kind `experiment`, tag `<project>`), as JSON and without a row limit,
+and its specs (kind `spec`): a spec without `attempts` has not run yet.
 `kiseki --help` and `kiseki <command> --help` say how; read them once per session rather than
 trusting a command line remembered from elsewhere.
 
@@ -91,24 +92,28 @@ Create it with one command, so an interrupted session leaves no half record. The
 single quotes, an apostrophe in it as `'\''`:
 
 ```bash
-dir=$(kiseki start research-orchestrator <project>_H-003) &&
-  python3 - "$dir" <project> H-003 \
+dir=$(python3 - <project> H-003 \
     '{"metric": "gpu_compute_ms.p50", "relation": "<=", "value": 18.0, "resource": "thor-1"}' \
     '<short title>' <<'EOF'
-import json, pathlib, sys
-directory, project, hypothesis, prediction, *title = pathlib.Path(sys.argv[1]), *sys.argv[2:]
+import json, pathlib, subprocess, sys
+project, hypothesis, prediction, *title = sys.argv[1:]
+prediction = json.loads(prediction)  # checked before anything is created
+started = subprocess.run(["kiseki", "start", "research-orchestrator", f"{project}_{hypothesis}"],
+                         capture_output=True, text=True, check=True)
+directory = pathlib.Path(started.stdout.split()[-1])
 record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
 record |= {"kind": "hypothesis", "status": "ok", "notes_file": f"{hypothesis}.md",
            "name": " — ".join([hypothesis, *title]),
            "params": {"project": project, "hypothesis": hypothesis, "verdict": "open",
-                      "prediction": json.loads(prediction)},
+                      "prediction": prediction},
            "tags": [project, hypothesis]}
 (directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
 print(directory)
 EOF
+)
 ```
 
-`prediction` is the Prediction line below as data, the shape of a spec's `expect` plus the
+`prediction` is the Prediction line below as JSON, the keys of a spec's `expect` plus the
 resource; a spec that tests the hypothesis copies it into its `expect`, or says in its question
 why it differs. kiseki lists hypotheses later (kind `hypothesis`, tag `<project>`); in its JSON
 `raw` is each one's directory. In it, write `H-003.md`:
@@ -133,8 +138,8 @@ why it differs. kiseki lists hypotheses later (kind `hypothesis`, tag `<project>
 `verdict` (in `kiseki.json`) is `open`, `testing`, `supported`, `refuted` or `abandoned`;
 change it together with the Status line. The record's `status` stays `ok`. The runs that tested
 it are its `tested by` links (each spec names `hypothesis: H-003`), so there is no evidence table
-to keep; filtering kiseki on the params `project` and `hypothesis` lists the hypothesis and its
-runs (ids restart per project).
+to keep; filtering kiseki on the params `project` and `hypothesis` lists the hypothesis, its
+specs and its runs (ids restart per project).
 
 ## The loop
 
@@ -329,7 +334,8 @@ Treat that as intake, not as a switch into a different mode.
 - **Status request:** run `status.sh`, answer with the table and the single most important open
   question. Not a narrative, not a recap of the stretch.
 - **If the message changes the objective,** rewrite `project.toml` (or the hypothesis) and say what
-  it invalidates. Stale specs stay as the record; mark them superseded rather than deleting them.
+  it invalidates. Stale specs stay as the record; mark them superseded (`params.superseded_by` in
+  the spec's record) rather than deleting them.
 - **When the human stops replying,** you are unattended again. Do not wait; continue with continuity.
 
 ## Always on
@@ -458,15 +464,35 @@ advises; you decide.
 - Do not surface: routine stage transitions.
 - When asked for status: the table, plus the single most important open question.
 
-After an unattended stretch, write the report as a kiseki record: `kiseki start
-research-orchestrator <project>_report_<stamp>` (`<stamp>` as in the run names, `date -u
-+%Y-%m-%dT%H-%MZ`) prints its directory; write `report.md` there, and in its `kiseki.json` set
-kind `report`, status `ok`, name `<project> — report <stamp>`, `notes_file` `report.md`, params
-`{"project": "<project>"}`, tags `["<project>"]` and one `reports` link per run in its table
-(`{"rel": "reports", "to": {"tool": "research-orchestrator", "param.project": ...,
-"param.experiment": ..., "param.attempt": ...}}`). If several projects ran, one more such
-record, tagged with every project, holds just the merged table. The newest record of kind
-`report` is the answer to "what happened": write it before answering that question in chat.
+After an unattended stretch, write the report as a kiseki record. One command creates it, with
+a `reports` link to every attempt in its table (`EXP-007:a01`, ...), and prints its directory:
+
+```bash
+dir=$(python3 - <project> EXP-007:a01 EXP-008:a02 <<'EOF'
+import datetime, json, pathlib, subprocess, sys
+project, *attempts = sys.argv[1:]
+pairs = [attempt.split(":") for attempt in attempts]  # checked before anything is created
+assert all(len(pair) == 2 for pair in pairs), "attempts are EXP-007:a01"
+stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H-%MZ")
+started = subprocess.run(["kiseki", "start", "research-orchestrator", f"{project}_report_{stamp}"],
+                         capture_output=True, text=True, check=True)
+directory = pathlib.Path(started.stdout.split()[-1])
+record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
+links = [{"rel": "reports", "to": {"tool": "research-orchestrator", "kind": "experiment",
+                                   "param.project": project, "param.experiment": experiment,
+                                   "param.attempt": attempt}} for experiment, attempt in pairs]
+record |= {"kind": "report", "status": "ok", "name": f"{project} — report {stamp}",
+           "notes_file": "report.md", "params": {"project": project}, "tags": [project],
+           "links": links}
+(directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
+print(directory)
+EOF
+)
+```
+
+Then write `$dir/report.md` as below. If several projects ran, one more report with `all` as the
+project holds just the merged table. The project's newest report (kind `report`, tag
+`<project>`) is the answer to "what happened": write it before answering that question in chat.
 
 ```markdown
 # <project> — report <stamp>
@@ -475,8 +501,8 @@ Goal: <one line>. Metric: <name>, <lower|higher> is better. Baseline: <value> (<
 
 | # | Exp | Question | Metric | Baseline | Δ | Verdict | Status |
 |---|-----|----------|--------|----------|---|---------|--------|
-| 1 | EXP-007 | AWQ int4 graph | 17.8 ms | 21.3 | −16% | supported | keep |
-| 2 | EXP-008 | int4 without graph | 20.4 ms | 21.3 | −4% | refuted | discard |
+| 1 | EXP-007 a01 | AWQ int4 graph | 17.8 ms | 21.3 | −16% | supported | keep |
+| 2 | EXP-008 a02 | int4 without graph | 20.4 ms | 21.3 | −4% | refuted | discard |
 
 ## Supported
 - EXP-007: <FACT with run id and number>. <INTERPRETATION, one line>.
