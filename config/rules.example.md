@@ -16,6 +16,27 @@ targets; nothing is added by guess.
 - the resource's versions differ from the baseline's
 - an output artifact is missing or the metrics cannot be extracted
 
+## Act alone
+
+What the orchestrator may do without asking, beyond reading, analysing, specs, launches within
+the caps and the project's own files.
+
+- for a repository under `github.com/<you>`: make the change on a branch named as that repository
+  names its own, push that branch and open a pull request for the human to review; never a commit
+  on its default branch
+
+## Ask first
+
+- flashing or rebooting a device, or changing its firmware or OS
+- changes to shared code or anything on a main branch
+- another person's jobs or shared infrastructure
+- deleting anything an experiment, finding or decision references
+
+## Never, unless the human types it in this session
+
+- `git push`, or a commit on a repository's default branch, except the pull-request branch of
+  `Act alone`
+
 ## Prefer
 
 How to order the work in every project, before the orchestrator's own tie-breakers.

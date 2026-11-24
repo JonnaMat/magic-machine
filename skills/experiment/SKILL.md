@@ -229,9 +229,11 @@ with the run id. Update the hypothesis: its Status line and `params.verdict`.
 
 ## Keep / discard / crash
 
-- **Code experiments** run in a worktree or branch at a pinned commit. Keep = commit the change with
-  the metric in the message. Discard = revert to the baseline commit. Never leave the tree
-  ambiguous between runs.
+- **Code experiments** run in a worktree of the tool's repo at a pinned commit, on a branch named
+  as that repo names its own: `exp/<topic>` for an experiment, `feat/<topic>` or `fix/<topic>`
+  for a change meant to stay. Keep = commit the change with the metric in the message. Discard =
+  revert to the baseline commit. Never leave the tree ambiguous between runs. Pushing it is a gate
+  in `rules.md`.
 - **Configuration experiments** (precision, graph flags, pruning ratios) need no git state; the spec
   plus provenance is the state.
 - **Crash:** fix only obvious breakage (typo, missing import) and rerun once. A design that cannot
