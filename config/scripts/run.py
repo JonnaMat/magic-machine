@@ -346,6 +346,18 @@ class Run:
                 return None
         return parsed
 
+    def ingest(self, directories: list[str]) -> int:
+        """Copy the tool trees the spec names into kiseki, tagged for the run's `ran` link."""
+        expanded = [string.Template(path).safe_substitute(self.environment) for path in directories]
+        missing = [path for path in expanded if not (self.directory / path).is_dir()]
+        if missing:
+            print(f"ingest: no directory {', '.join(missing)}", flush=True)
+            return 1
+        tags = [self.project.name, self.spec["id"], self.attempt]
+        command = ["kiseki", "ingest", *expanded, *(f"--tag={tag}" for tag in tags)]
+        print("+", " ".join(command), flush=True)
+        return subprocess.run(command, cwd=self.directory, env=self.environment).returncode
+
     def execute(self, versions: dict[str, str]) -> tuple[int, str | None]:
         """Record provenance, run the smoke test and the stages; return exit code and failure."""
         paths = (self.spec.get("provenance") or {}).get("repos", [])
@@ -386,6 +398,13 @@ class Run:
                 if parsed is None:
                     return 1, f"stage {name}: metrics is not one JSON object of numbers"
                 metrics.update(parsed)
+        if self.spec.get("ingest"):
+            self.record["params"]["stage"] = "ingest"
+            self.write_record()
+            self.start_section("ingest")
+            code = self.ingest(self.spec["ingest"])
+            if code:
+                return code, f"ingest: exit {code}"
         conditions = [("expect", self.spec["expect"])] if self.spec.get("expect") else []
         conditions += [("guard", guard) for guard in self.spec.get("guards", [])]
         checks = [
