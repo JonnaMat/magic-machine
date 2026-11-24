@@ -238,10 +238,12 @@ FORBIDDEN   no spec edits, no new experiments, no interpretation, no commits, no
 | `implementer` | a code or adapter change, or fixing a broken run; hands back a patch you review (a kiseki or orchestrator idea: its own pull request, above) |
 | `analyst` | reduce a pile of artifacts to a table, with the anomaly list |
 | `scout` | literature or existing-implementation search; must return citations |
+| `staff-researcher` | senior review of direction and method (below); the strongest model |
 
-The first two carry the loop. The rest are optional and earn their cost only when the work is
-bigger than one context or genuinely parallel — an `analyst` reading 40 logs is worth it; a
-`designer` for one obvious next step is not.
+The first two carry the loop, and the `staff-researcher` reviews each report (below). The rest
+are optional and earn their cost only when the work is bigger than one context or genuinely
+parallel — an `analyst` reading 40 logs is worth it; a `designer` for one obvious next step is
+not.
 
 Model per role comes from `env.toml: models:`. Do not spawn an agent to answer what one command
 answers.
@@ -427,6 +429,17 @@ was refuted. Refutation is progress — write the next spec.
 
 On stop, let in-flight runs finish if they are inside `ttl`. Never kill a run to end cleanly; list
 it as `running` in the report and record its decision when it lands.
+
+## Staff review
+
+After each report, and when the human asks for a review, spawn the `staff-researcher` (model
+`env.toml: models.staff-researcher`) with the project directory and the latest report, and save
+its answer beside that report as `<stamp>.staff.md`. Its `directions` go into `ideas.md`, marked
+`(staff <date>)`, and are ranked like any other idea; check its `critique` against the runs
+before acting on it, and write what you change because of it into `findings.md` as an
+`INTERPRETATION`; its `improve` lines take the path of a tool idea at the top. Before an
+experiment that costs more than a few GPU-hours you may also give it the spec to attack. It
+advises; you decide.
 
 ## Reporting
 
