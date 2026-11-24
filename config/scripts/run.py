@@ -34,6 +34,7 @@ import socket
 import string
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -225,6 +226,7 @@ class Run:
     smoke: bool
     hooks: ModuleType | None = None
     foreign: list[str] = dataclasses.field(init=False, default_factory=list)
+    tracing: threading.Event = dataclasses.field(init=False, default_factory=threading.Event)
     environment: dict[str, str] = dataclasses.field(init=False)
     record: dict[str, Any] = dataclasses.field(init=False)
     next_poll: float = dataclasses.field(init=False, default=0.0)
@@ -302,19 +304,28 @@ class Run:
                 raise Abandoned(f"{rule['metric']} = {value} {rule['relation']} {rule['value']}")
 
     def trace_resource(self) -> None:
-        """Append one sample of the optional hooks.trace_resource to resource_trace.jsonl."""
+        """Sample the optional hooks.trace_resource now and then every poll until tracing stops.
+
+        It runs in its own thread, so a slow or hung hook never holds up the stages.
+        """
         trace = getattr(self.hooks, "trace_resource", None)
-        if trace is None:
-            return
-        try:
-            sample = trace(self.spec["resource"])
-        except Exception as error:  # noqa: BLE001
-            sample = {"error": f"{type(error).__name__}: {error}"}
-        stage = self.record["params"].get("stage")
-        with (self.directory / "resource_trace.jsonl").open("a") as stream:
-            stream.write(json.dumps({"at": make_timestamp(), "stage": stage, **sample}) + "\n")
-        for user in sample.get("foreign") or []:
-            self.foreign.append(f"{make_timestamp()} {stage}: {user}")
+        while trace is not None and not self.tracing.is_set():
+            stage = self.record["params"].get("stage")
+            entry: dict[str, Any] = {"at": make_timestamp(), "stage": stage}
+            try:
+                sample = trace(self.spec["resource"])
+                if not isinstance(sample, dict):
+                    raise TypeError(f"returned {type(sample).__name__}, not a dict")
+                line = json.dumps({**entry, **sample}, default=str)
+            except Exception as error:  # noqa: BLE001
+                sample = {}
+                line = json.dumps({**entry, "error": f"{type(error).__name__}: {error}"})
+            with (self.directory / "resource_trace.jsonl").open("a") as stream:
+                stream.write(line + "\n")
+            foreign = sample.get("foreign") or []
+            for user in [foreign] if isinstance(foreign, str) else foreign:
+                self.foreign.append(f"{entry['at']} {stage}: {user}")
+            self.tracing.wait(POLL_SECONDS)
 
     def run_command(self, command: str, timeout: str | None, watch: bool = False) -> int:
         """Run a command in the run directory and return its exit code, 124 when it timed out."""
@@ -326,8 +337,6 @@ class Run:
         )
         try:
             while True:
-                if watch:
-                    self.trace_resource()
                 try:
                     return process.wait(timeout=POLL_SECONDS)
                 except subprocess.TimeoutExpired:
@@ -365,17 +374,32 @@ class Run:
                 return None
         return parsed
 
-    def ingest(self, directories: list[str]) -> int:
-        """Copy the tool trees the spec names into kiseki, tagged for the run's `ran` link."""
-        expanded = [string.Template(path).safe_substitute(self.environment) for path in directories]
-        missing = [path for path in expanded if not (self.directory / path).is_dir()]
-        if missing:
-            print(f"ingest: no directory {', '.join(missing)}", flush=True)
-            return 1
+    def ingest(self, directories: list[str]) -> str | None:
+        """Copy the tool trees the spec names into kiseki, tagged for the run's `ran` link.
+
+        Return why it failed, or None. Each tree's runs are named after the attempt, so a tree
+        named the same in another experiment or attempt is not skipped as already imported.
+        """
         tags = [self.project.name, self.spec["id"], self.attempt]
-        command = ["kiseki", "ingest", *expanded, *(f"--tag={tag}" for tag in tags)]
-        print("+", " ".join(command), flush=True)
-        return subprocess.run(command, cwd=self.directory, env=self.environment).returncode
+        for path in directories:
+            expanded = os.path.expanduser(string.Template(path).safe_substitute(self.environment))
+            if not (self.directory / expanded).is_dir():
+                return f"ingest: no directory {expanded}"
+            prefix = "_".join([*tags, Path(expanded).name])
+            command = ["kiseki", "ingest", expanded, f"--prefix={prefix}"]
+            command += [f"--tag={tag}" for tag in tags]
+            print("+", " ".join(command), flush=True)
+            code = subprocess.run(command, cwd=self.directory, env=self.environment).returncode
+            if code:
+                return f"ingest {expanded}: exit {code}"
+        listed = subprocess.run(
+            ["kiseki", "ls", f"tag={self.spec['id']}", f"tag={self.attempt}", "--json", "--limit",
+             "0"],
+            capture_output=True, text=True, check=True,
+        )
+        if not [row for row in json.loads(listed.stdout) if row["tool"] != TOOL]:
+            return "ingest: no run of these trees is in kiseki with this attempt's tags"
+        return None
 
     def execute(self, versions: dict[str, str]) -> tuple[int, str | None]:
         """Record provenance, run the smoke test and the stages; return exit code and failure."""
@@ -400,10 +424,12 @@ class Run:
                 return code, f"smoke: exit {code}"
 
         metrics: dict[str, float] = {}
-        for stage in self.spec["stages"]:
+        for index, stage in enumerate(self.spec["stages"]):
             name = stage["name"]
             self.record["params"]["stage"] = name
             self.write_record()
+            if index == 0:
+                threading.Thread(target=self.trace_resource, daemon=True).start()
             self.start_section(f"stage {name}")
             code = self.run_command(stage["run"], self.spec.get("timeout"), watch=True)
             if code:
@@ -417,13 +443,7 @@ class Run:
                 if parsed is None:
                     return 1, f"stage {name}: metrics is not one JSON object of numbers"
                 metrics.update(parsed)
-        if self.spec.get("ingest"):
-            self.record["params"]["stage"] = "ingest"
-            self.write_record()
-            self.start_section("ingest")
-            code = self.ingest(self.spec["ingest"])
-            if code:
-                return code, f"ingest: exit {code}"
+        self.tracing.set()
         conditions = [("expect", self.spec["expect"])] if self.spec.get("expect") else []
         conditions += [("guard", guard) for guard in self.spec.get("guards", [])]
         checks = [
@@ -446,6 +466,14 @@ class Run:
             )
         self.record["metrics"].update(metrics)
         self.write_record(checks=checks)
+        if self.spec.get("ingest"):
+            self.record["params"]["stage"] = "ingest"
+            self.write_record()
+            self.start_section("ingest")
+            failure = self.ingest(self.spec["ingest"])
+            if failure:
+                print(failure, flush=True)
+                return 1, failure
         return 0, None
 
 
@@ -455,18 +483,27 @@ def leave_launch_scope() -> str:
     A runner left in the scope of the shell that launched it (a tmux pane, an agent's app) is
     killed with that scope, setsid or not.
     """
-    if not shutil.which("busctl") or "user@" not in Path("/proc/self/cgroup").read_text():
-        return "no systemd user manager, scope unchanged"
-    unit = f"{TOOL}-runner-{os.getpid()}.scope"
-    moved = subprocess.run(
-        ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
-         "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))",
-         unit, "fail", "1", "PIDs", "au", "1", str(os.getpid()), "0"],
-        capture_output=True, text=True, check=False,
-    )
-    if moved.returncode:
-        return f"scope unchanged: {moved.stderr.strip()}"
-    return f"own scope {unit}"
+    cgroup = Path("/proc/self/cgroup")
+    try:
+        if not shutil.which("busctl") or "user@" not in cgroup.read_text():
+            return "no systemd user manager, scope unchanged"
+        unit = f"{TOOL}-runner-{os.getpid()}.scope"
+        moved = subprocess.run(
+            ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
+             "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))",
+             unit, "fail", "2", "PIDs", "au", "1", str(os.getpid()),
+             "CollectMode", "s", "inactive-or-failed", "0"],
+            capture_output=True, text=True, check=False, timeout=30,
+        )
+        if moved.returncode:
+            return f"scope unchanged: {moved.stderr.strip()}"
+        for _ in range(50):
+            if unit in cgroup.read_text():
+                return f"own scope {unit}"
+            time.sleep(0.1)
+        return f"scope unchanged: {unit} started but the process was not moved within 5 s"
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return f"scope unchanged: {error}"
 
 
 def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
