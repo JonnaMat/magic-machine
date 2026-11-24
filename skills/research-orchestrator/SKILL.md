@@ -185,7 +185,7 @@ local optimum.
 
 - **Explore by information value, not by quota.** Run an explore when what it could change about
   the next exploits is worth more than the next exploit's gain. It never goes to zero: three
-  exploits on one knob (below) force one.
+  exploits on one knob (below) force an explore or a falsify.
 - **A numeric knob is searched, not stepped by hand.** Several values of one parameter (learning
   rate, pruning ratio, batch size) are one experiment whose stage runs the search: a sweep, random
   search, or a Bayesian or evolutionary optimizer (Optuna and the like) with a fixed number of
