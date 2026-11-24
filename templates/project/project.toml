@@ -35,7 +35,7 @@ measure = "median GPU latency in ms at the opt input size"   # in your words
 better = "lower"                # lower | higher
 target = 18.0                   # the number that ends the project; omit to go as far as it goes
 # baseline = 21.3              # uncomment once measured; absent = must measure first
-# spread = 0.4                 # max - min of the baseline's three runs
+# spread = 0.4                 # max - min of the baseline's three measurements
 # baseline_run = "EXP-001"
 # abandon_if = 45.0            # the number that kills the direction
 

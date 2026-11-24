@@ -148,10 +148,11 @@ runs (ids restart per project).
    to retry. Every experiment names the hypothesis it tests; every hypothesis has a status and the
    runs that tested it.
 4. **Baseline.** No variant without a measured baseline on the same resource, method and versions.
-   A number from another device or TRT build is not a baseline. Measure it three times, varying
-   what a rerun varies (a fresh build, a seed), and write the spread next to the baseline in
-   `project.toml`: a variant differs from the baseline only beyond that spread. A variant gets
-   the baseline's budget (steps, wall time, tuning effort), no more.
+   A number from another device or TRT build is not a baseline. The baseline spec measures three
+   times inside one run, varying what a rerun varies (three builds, three seeds), and prints the
+   median as the metric and max − min as `<name>.spread`; both go into `project.toml`. A variant
+   runs with the baseline's budget (steps, wall time); a knob searched for a variant is searched
+   for the baseline too.
 5. **Spec.** Turn the next decision into one experiment (see `skills/experiment/SKILL.md`). Prefer
    the cheapest experiment that changes a decision.
 6. **Dispatch.** Spawn a cold executor with the brief below. One executor per experiment.
@@ -366,8 +367,8 @@ while not stop():
   for it: measure every candidate's latency on the benchmark devices before training any, and
   train first what can still reach the target.
 - **Plan from results, not from the plan.** The queue is a proposal; re-rank after every result.
-- **Never queue the same experiment twice.** A second run is only a new attempt (`-a02`): of a
-  failed run, or the one confirmation a `keep` may need (`skills/experiment/SKILL.md`).
+- **Never queue the same experiment twice.** A second run is only allowed as a new attempt of a
+  failed run (`-a02`). A confirmation is a new spec (`skills/experiment/SKILL.md`).
 - **Keep the queue full.** With fewer than two specs waiting beyond the free resources, write
   more (a `designer` subagent on the weakest hypothesis) or run a cheap diagnostic that reduces
   uncertainty. Idle is a failure mode, not a rest.
@@ -427,8 +428,7 @@ Follow `skills/experiment/SKILL.md` for transient vs repeatable. While unattende
 
 - At most two attempts per spec. A third failure is a parked decision, not a third attempt. An
   attempt the executor launched after fixing the machinery does not count; review its diff.
-  Neither does one that resumes from `$WORK` after a cancellation or a scheduler's time limit,
-  nor the confirmation of a `keep`.
+  Neither does one that resumes from `$WORK` after a cancellation or a scheduler's time limit.
 - Never relax a budget, change a parameter, or try "one more variant" to rescue a stretch.
 - A pipeline that runs but yields no extractable metric is a redesign, not a bug to fix while nobody
   is watching.
@@ -512,4 +512,4 @@ One screen per project. Numbers and run ids, no narrative. Delete empty sections
 9. Every spec names the hypothesis it tests. Only a baseline, a canary or a diagnostic (a
    profile, a count) may omit it, and those produce `no-verdict`, never a finding.
 10. A metric's name, how it is extracted, its target and the guards' values are fixed once its
-    baseline is measured. Changing one after results exist is a decision parked for the human.
+    baseline is measured; a change after that is a decision parked for the human.
