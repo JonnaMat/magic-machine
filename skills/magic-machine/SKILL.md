@@ -253,7 +253,7 @@ FORBIDDEN   no spec edits, no new experiments, no interpretation, no commits, no
 | Role | Use for |
 | --- | --- |
 | `executor` | launch one spec through `scripts/run.py`, wait, ingest, report; fix broken machinery |
-| `verifier` | independently re-read a headline number; must not be the author |
+| `verifier` | independently re-read a headline number, or check a claim ledger before a shared page; must not be the author |
 | `designer` | turn one hypothesis into 2–4 costed competing specs (only when you would otherwise guess) |
 | `implementer` | a code or adapter change, or fixing a broken run; hands back a patch you review (a kiseki or orchestrator idea: its own pull request, above) |
 | `analyst` | reduce a pile of artifacts to a table, with the anomaly list |
@@ -462,6 +462,22 @@ before acting on it, and write what you change because of it into `findings.md` 
 `INTERPRETATION`; its `improve` lines take the path of a tool idea at the top. Before an
 experiment that costs more than a few GPU-hours you may also give it the spec to attack. It
 advises; you decide.
+
+## Shared pages
+
+Claims that go onto a page others read (Confluence, a shared doc, a slide) get the same scrutiny
+as a number. Before the edit, write a claim ledger, `notes/claims-<page>.md` in the project:
+
+```markdown
+| # | Claim (the sentence as it will read) | Source (file + table/page/quote, or run id) | Reported or own reading |
+|---|---|---|---|
+| 1 | <model> reaches <value> <metric> on <dataset> | <paper>.pdf, Table <n> | reported |
+```
+
+Hand the ledger and the sources as local files (download a PDF first), not your conclusion, to a
+`verifier`. Publish only rows it marks `ok`; fix a `wrong`, `overstated` or `unlabelled` row and
+verify it again, or drop it. A claim added after the pass gets its own pass. After every edit,
+you re-read the whole page: the summary and the conclusion against every caveat.
 
 ## Reporting
 
