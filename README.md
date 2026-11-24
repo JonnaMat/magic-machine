@@ -1,4 +1,4 @@
-# research-orchestrator
+# magic-machine
 
 A research lead for deep-learning model and system optimization, written as Claude Code skills
 and agents. It turns an objective into falsifiable hypotheses and one declarative experiment at a
@@ -22,12 +22,12 @@ its decision and every hypothesis is a record in [kiseki](https://github.com/Jon
 ## Install
 
 ```bash
-git clone <this repo> ~/src/research-orchestrator
-cd ~/src/research-orchestrator
+git clone <this repo> ~/src/magic-machine
+cd ~/src/magic-machine
 mkdir -p scripts && cp -n config/scripts/* scripts/ && chmod +x scripts/*   # local copy, gitignored
 mkdir -p ~/.claude/skills ~/.claude/agents
 
-for s in research-orchestrator experiment setup; do
+for s in magic-machine experiment setup; do
   ln -sfn "$PWD/skills/$s" ~/.claude/skills/"$s"
 done
 for a in executor verifier staff-researcher; do
@@ -49,5 +49,5 @@ cd ~/research && claude
 ```
 
 ```
-/research-orchestrator Project: my-project. Run the pre-flight, then keep going unattended.
+/magic-machine Project: my-project. Run the pre-flight, then keep going unattended.
 ```
