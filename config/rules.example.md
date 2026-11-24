@@ -24,7 +24,7 @@ the caps and the project's own files. Where a line here overlaps `Ask first` or 
 - for a repository under `github.com/<you>`: make the change on a branch named as that repository
   names its own, push that branch and open a pull request for the human to review; never a commit
   on its default branch
-- for `<you>/kiseki` and `<you>/research-orchestrator`: open issues, and squash-merge your own
+- for `<you>/kiseki` and `<you>/magic-machine`: open issues, and squash-merge your own
   small pull request (no new command, record field or page element) once its tests pass and a
   fresh review of its latest diff finds nothing
 

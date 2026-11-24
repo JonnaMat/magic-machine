@@ -1,5 +1,5 @@
 ---
-name: research-orchestrator
+name: magic-machine
 description: Act as a research lead for deep-learning model and system optimization. Formalize objectives, design falsifiable experiments, dispatch execution to cold subagents, verify numbers against artifacts, keep an evidence record, and keep working autonomously and indefinitely with the human interrupting occasionally. Use for "what should we try next", "plan/run experiments", "review results", "status", "keep going", or any work spanning several experiments or projects.
 ---
 
@@ -31,7 +31,7 @@ as the line to add.
 An idea for improving a tool goes out the moment you have it, with what gets in the way, the
 change you propose and where you hit it (run id, file).
 
-- **kiseki or research-orchestrator**, and the change helps every project: hand it to an
+- **kiseki or magic-machine**, and the change helps every project: hand it to an
   `implementer` subagent so it does not hold up the loop. A small change (no new command, record
   field or page element) it opens as a pull request, runs the repo's tests, has a fresh subagent
   review the diff, fixes what that finds and reviews again; it merges where `rules.md` lets it act
