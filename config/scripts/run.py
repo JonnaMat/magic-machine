@@ -3,6 +3,9 @@
 
     run.py <project>/experiments/<EXP>.yaml [attempt] [--smoke]
 
+Without an attempt, the run is the one after the experiment's highest attempt in kiseki (a01
+for the first).
+
 The run directory is created in kiseki's store (`kiseki start`); its kiseki.json is the run's
 state, which kiseki reads again whenever runs are listed, and run.log its output. Prints the run
 directory and returns at once; the run continues without the caller.
@@ -187,6 +190,21 @@ def list_links(spec: dict[str, Any], attempt: str, project: str) -> list[dict[st
         retried = {**target, "param.experiment": spec["id"], "param.attempt": previous}
         links.append({"rel": "retry of", "to": retried})
     return links
+
+
+def name_next_attempt(project: str, experiment: str) -> str:
+    """Return the attempt after the highest one the experiment has in kiseki, a01 for the first."""
+    listed = subprocess.run(
+        ["kiseki", "ls", f"tool={TOOL}", "kind=experiment", f"param.project={project}",
+         f"param.experiment={experiment}", "--json", "--limit", "0"],
+        capture_output=True, text=True, check=True,
+    )
+    numbers = [
+        int(numbered[1])
+        for row in json.loads(listed.stdout)
+        if (numbered := re.fullmatch(r"\D*(\d+)", str(row["params"].get("attempt") or "")))
+    ]
+    return f"a{max(numbers, default=0) + 1:02d}"
 
 
 class Abandoned(Exception):
@@ -425,7 +443,7 @@ def main() -> int:
     """Claim the resource and the run directory, then hand the run to a detached child."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("spec", type=Path, help="<project>/experiments/<EXP>.yaml")
-    parser.add_argument("attempt", nargs="?", default="a01")
+    parser.add_argument("attempt", nargs="?", help="default: the one after the highest in kiseki")
     parser.add_argument("--smoke", action="store_true", help="run the spec's smoke first")
     args = parser.parse_args()
 
@@ -433,6 +451,7 @@ def main() -> int:
     spec = yaml.safe_load(spec_path.read_text())
     resource = spec["resource"]
     project = spec_path.parent.parent
+    args.attempt = args.attempt or name_next_attempt(project.name, spec["id"])
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H-%MZ")
     name = f"{project.name}_{spec['id']}_{args.attempt}_{stamp}"
     if args.smoke and not spec.get("smoke"):

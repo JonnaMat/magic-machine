@@ -6,6 +6,9 @@
 #   status.sh --only DIR  only the runs of DIR, a project directory or one run directory
 #   status.sh --wait      block until a listed run changes state or stalls, then print the table
 #
+# STATE marks: `running*` lost its runner, `done!` has no metrics, `done(G)` broke a guard of its
+# spec (a check with role guard that does not hold).
+#
 # Runs come from kiseki (`kiseki ls tool=research-orchestrator kind=experiment`); projects and
 # claims from $RO_PROJECTS (default ~/research). Needs python3 and kiseki on PATH.
 
@@ -147,6 +150,12 @@ for row in json.loads(listed.stdout):
     state = "done" if row["status"] == "ok" else row["status"]
     secs = age_of(row["ended"] or row["started"])
     alive = resource in holders and holders[resource] in (None, row["raw"])
+    try:
+        with open(os.path.join(row["raw"], "kiseki.json")) as record:
+            checks = json.load(record).get("checks") or []
+    except (OSError, ValueError):
+        checks = []
+    broken = [c["metric"] for c in checks if c.get("role") == "guard" and c.get("holds") is False]
     runs.append({
         "project": names.get(params.get("project"), params.get("project")),
         "experiment": params.get("experiment"),
@@ -161,6 +170,7 @@ for row in json.loads(listed.stdout):
         "run": row["raw"],
         "stalled": state == "running" and not alive,
         "missing_metrics": state == "done" and not row["metrics"],
+        "guards_broken": broken if state == "done" else [],
     })
 
 if only:
@@ -176,6 +186,7 @@ totals = {
     "failed": sum(1 for r in runs if r["state"] == "failed"),
     "abandoned": sum(1 for r in runs if r["state"] == "abandoned"),
     "stalled": sum(1 for r in runs if r["stalled"]),
+    "guards_broken": sum(1 for r in runs if r["guards_broken"]),
     "claims": len(claims),
 }
 
@@ -211,7 +222,8 @@ else:
             metric = "%s=%s" % (k, r["metrics"][k])
         else:
             metric = "-"
-        state = r["state"] + ("*" if r["stalled"] else "") + ("!" if r["missing_metrics"] else "")
+        state = (r["state"] + ("*" if r["stalled"] else "") + ("!" if r["missing_metrics"] else "")
+                 + ("(G)" if r["guards_broken"] else ""))
         print("%-20s %-9s %-9s %-9s %-7s %-10s %-28s %s" % (
             r["project"][:20], (r["experiment"] or "?")[:9], (r["resource"] or "?")[:9],
             state[:9], r["age"], (r["stage"] or "-")[:10], metric, r["kiseki"] or "-"))
@@ -231,7 +243,7 @@ else:
     print("claims: none")
 
 print("")
-print("running=%d done=%d failed=%d abandoned=%d stalled=%d claims=%d" % (
+print("running=%d done=%d failed=%d abandoned=%d stalled=%d guards_broken=%d claims=%d" % (
     totals["running"], totals["done"], totals["failed"], totals["abandoned"], totals["stalled"],
-    totals["claims"]))
+    totals["guards_broken"], totals["claims"]))
 PY
