@@ -180,7 +180,7 @@ local optimum.
 | Kind | Designed to | Budget |
 | --- | --- | --- |
 | **exploit** | improve the current best along a mechanism you already believe | full |
-| **explore** | find out whether a different mechanism is worth pursuing at all | capped before it starts |
+| **explore** | find out whether a different mechanism is worth pursuing at all | capped in advance |
 | **falsify** | kill a direction as cheaply as possible | smallest |
 
 - **Explore by information value, not by quota.** Run an explore when what it could change about
@@ -189,17 +189,17 @@ local optimum.
 - **A numeric knob is searched, not stepped by hand.** Several values of one parameter (learning
   rate, pruning ratio, batch size) are one experiment whose stage runs the search: a sweep, random
   search, or a Bayesian or evolutionary optimizer (Optuna and the like) with a fixed number of
-  trials, reporting the best value and every trial. Six variants dispatched one by one is one
-  experiment run six times.
+  trials; its `metrics` print the best value, and every trial goes to a file in the run
+  directory. Six variants dispatched one by one is one experiment run six times.
 - **Three consecutive exploits on the same knob** means you are polishing a local optimum. The next
   experiment must be an explore or a falsify.
 - **Two supported results in a line** means that line has earned budget: exploit it harder before
   looking elsewhere.
 - **Two refuted results** means stop exploiting it. Run the one experiment whose failure kills the
   direction, record that, and move on.
-- **Explore is not random and not free-form.** It is chosen for information value, uses a fixed
-  small budget, and states in advance what it would change: *"if X, we abandon Y."* Otherwise it is
-  tourism.
+- **Explore is not random and not free-form.** It is chosen for information value, uses a budget
+  capped in advance, and states in advance what it would change: *"if X, we abandon Y."*
+  Otherwise it is tourism.
 - **One variable per exploit.** A change of mechanism is an explore, not an exploit with a bigger
   diff — mixed, you cannot say which change moved the number.
 
@@ -328,7 +328,7 @@ the session lives, and to leave a record that reads well whenever the human look
 2. The tree is unambiguous: nothing uncommitted, no half-reverted worktree.
 3. Every resource in use has a recorded baseline run. No baseline → the first experiment is
    the baseline.
-4. A ready spec for every free resource, or the hypotheses to write them.
+4. A ready spec for every free resource plus at least two waiting, or the hypotheses to write them.
 5. Caps known and written down before spending any of them.
 6. `state/decisions/` items are genuinely non-blocking.
 7. The cheapest spec runs first, end to end, as the canary.
@@ -350,15 +350,16 @@ while not stop():
     write the next spec from the evidence
 ```
 
-- **Every free resource busy.** One experiment in flight per resource, as many in parallel as there
-  are free resources, several directions at once, each with its own hypothesis. When the critical
+- **Every free resource busy, once the canary passed.** One experiment in flight per resource, as
+  many in parallel as there are free resources, several directions at once, each with its own
+  hypothesis. When the critical
   path waits on one scarce resource (one training GPU), spend the others on what ranks the options
   for it: measure every candidate's latency on the benchmark devices before training any, and
   train first what can still reach the target.
 - **Plan from results, not from the plan.** The queue is a proposal; re-rank after every result.
 - **Never queue the same experiment twice.** A second run is only allowed as a new attempt of a
   failed run (`-a02`).
-- **Keep the queue full.** With fewer ready specs than free resources, spend the time writing
+- **Keep the queue full.** With fewer than two specs waiting beyond the free resources, write
   more (a `designer` subagent on the weakest hypothesis) or run a cheap diagnostic that reduces
   uncertainty. Idle is a failure mode, not a rest.
 - **Write as you go.** The decision, `findings.md` and the hypotheses are updated after each run,
