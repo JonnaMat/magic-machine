@@ -23,7 +23,7 @@ if it holds for every project, in `facts` in `project.toml` if only for this one
 with `date -u +%F`, with how you know. A path worth pointing at again goes in the same place (in a
 project: `[references]`). When a fact has changed or proves wrong, replace the line, or delete
 it when nothing true is left to say; do not let two disagree. `~/research/rules.md` (what makes a
-run invalid, how to order the work) and `prefer` in `project.toml` are the human's, and so is
+run invalid, how to order the work, what needs the human) and `prefer` in `project.toml` are the human's, and so is
 `env.toml`: read them, never write them. A change they need goes to the human as the line to add.
 
 An idea for improving a tool — a script, an adapter, the runner, a repository a spec calls —
@@ -37,7 +37,8 @@ backlog the human reads; it is not a place to work around the tool in the meanti
 ~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles, and
                                            # the references of every project
 ~/research/rules.md                        # the human's rules for every project: what makes a
-                                           # run invalid, how to order the work (prefer)
+                                           # run invalid, how to order the work (prefer), and
+                                           # the gates (Act alone, Ask first, Never)
 ~/research/facts.md                        # what holds for every project: the human's facts
                                            # and what sessions learned
 ~/research/<project>/project.toml          # objective, metric, baseline, target
@@ -264,9 +265,10 @@ failure, ingesting into kiseki, editing the project's own files, adding to `~/re
 and `~/research/self_improve.md`.
 
 Everything else is gated by the human's rules in `~/research/rules.md`: `Act alone` adds to the
-list above, `Ask first` needs the human's yes, and `Never` happens only when the human types it in
-this session. A file without these sections means: ask before anything not listed above, and never
-`git push` or commit on a repository's default branch.
+list above and wins where it overlaps the other two, `Ask first` needs the human's yes, and `Never`
+happens only when the human types it in this session. Each missing section falls back on its own:
+without `Ask first`, ask before anything not listed above; without `Never`, no `git push` and no
+commit on a repository's default branch unless the human types it in this session.
 
 When blocked, **park it** and keep working:
 
