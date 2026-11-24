@@ -74,7 +74,7 @@ Rules:
   run directory as its working directory, so it can read what the stage left under `$RUN`. Keys
   use dots: `latency_ms.p50`, `map`, `peak_vram_gb`. A number a tool's kiseki record already has
   keeps that record's key and adds nothing new: trt-bench's GPU time is `gpu_compute_ms.mean`
-  (`kiseki show <id>` lists a record's keys). When the spec reports it at several levels or
+  (the record in kiseki lists its keys). When the spec reports it at several levels or
   variants, name them after the key, `gpu_compute_ms_max.mean` and `gpu_compute_ms_min.mean`,
   not `max.mean`.
 - **`artifacts` are globs**, relative to the run directory or under `$WORK`, that must resolve to
@@ -98,8 +98,8 @@ Rules:
   stage that submits to a scheduler cancels its job when it is terminated.
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
   that tests nothing in particular is a way of avoiding a decision. The record carries it as
-  `params.hypothesis` and a `tests` link to the hypothesis record, so `kiseki ls
-  param.project=<project> param.hypothesis=H-003` lists every run that tested it.
+  `params.hypothesis` and a `tests` link to the hypothesis record, so filtering kiseki
+  on the params `project` and `hypothesis` lists every run that tested it.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
 
 ## Execute (executor)
@@ -147,9 +147,8 @@ What the runner does, in order:
    runs ingested with its project, experiment and attempt as tags (step 6), is `child of` every
    experiment in the spec's `parents`, a `retry of` the attempt before it, and `tests` the spec's
    hypothesis. These are kiseki's link types; it shows them on both runs' pages, there as
-   `run by`, `parent of`, `retried by` and `tested by` (`kiseki ls linked=<run id>`).
-   `scripts/status.sh` reads the records (`kiseki ls tool=research-orchestrator kind=experiment
-   --json`) and
+   `run by`, `parent of`, `retried by` and `tested by`.
+   `scripts/status.sh` reads the experiment records from kiseki and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `run.log` (stdout and stderr, stage by stage), `progress.jsonl` if
    the spec has `progress`, `runner/` and whatever the stages wrote. A retry is a new run and
@@ -159,9 +158,9 @@ What the runner does, in order:
    a directory's, also one inside a repository, as `find . -type f | sed 's#^\./##' |
    LC_ALL=C sort | xargs -d '\n' sha256sum | sha256sum` in it; a path it cannot read gets an
    `error`), one for the machine that launched the run (`runner`), one per stage with its
-   command, and the resource with the versions from `hooks.py` as `host`. So `kiseki compare
-   <run id> <baseline run id>` lists what differs between two runs, and a pinned model or input
-   needs no hash file of its own.
+   command, and the resource with the versions from `hooks.py` as `host`. So kiseki's
+   comparison of a run with its baseline lists what differs between the two, and a pinned model
+   or input needs no hash file of its own.
 4. With `--smoke`, runs the spec's `smoke` first under a 5-minute limit; a failure ends the run
    there. Then runs each stage with `bash -c` from the run directory, output appended to
    `$RUN/run.log`, under the spec's `timeout` if it sets one (exit 124 = killed), checks the stage's
@@ -183,22 +182,18 @@ Once the run is `done`:
    `ptv3-inference-benchmarks`) also gets its own records, straight from the tool's artifacts
    folder. The stage leaves the tool's tree in `$WORK/artifacts/` (`<branch>/...` as the tool
    writes it, engines included), not in the run directory, and its `metrics` read from there.
-   Ingest that tree with the run's tags plus its attempt, which is what the run's `ran` link
-   looks for, and report every id it prints (one per bench or replay):
-
-```bash
-WORK=~/research/<project>/work/$EXP
-kiseki ingest --tool trt-bench --keep --tag <project> --tag "$EXP" --tag <attempt> "$WORK/artifacts"
-#                ^ or --tool ptv3-inference-benchmarks
-kiseki ls tag="$EXP"                  # the run, and one row per bench or replay
-```
+   Ingest that tree (`~/research/<project>/work/<EXP>/artifacts`) into kiseki as a copy, tagged
+   with the project, the experiment and the attempt, which is what the run's `ran` link looks
+   for (`kiseki ingest --help`), naming the tool when kiseki does not detect it, and report every
+   id it prints (one per bench or replay). A line `skip ...` means nothing was taken in: report it.
+   Listing the experiment's tag then shows the run and one row per bench or replay.
 
 7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
 
 ## Record (orchestrator, after verification)
 
-The decision goes into the run's own record, so `kiseki ls` answers what has been tried. One
-command with the run's directory (`raw` in `kiseki ls --json`), the decision, the verdict and
+The decision goes into the run's own record, so kiseki answers what has been tried. One
+command with the run's directory (`raw` in kiseki's JSON listing), the decision, the verdict and
 a one-line note in single quotes (an apostrophe as `'\''`):
 
 ```bash
