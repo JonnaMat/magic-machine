@@ -30,6 +30,7 @@ started = subprocess.run(["kiseki", "start", "research-orchestrator", f"{project
 directory = pathlib.Path(started.stdout.split()[-1])
 record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
 record |= {"kind": "spec", "status": "ok", "name": f"{experiment} — {question}",
+           "build": f"{project}-{experiment}",
            "notes": question, "params": params, "tags": [project, experiment], "links": links}
 (directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
 print(directory)
@@ -168,6 +169,7 @@ What the runner does, in order:
 ```json
 {
   "schema": 1, "tool": "research-orchestrator", "kind": "experiment", "name": "EXP-001 a01",
+  "build": "my-project-EXP-001",
   "status": "running", "started": "2026-11-16T03:12:10+01:00", "ended": null,
   "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",
              "resource": "thor-1", "hypothesis": "H-003", "stage": "build"},
@@ -177,7 +179,9 @@ What the runner does, in order:
 }
 ```
 
-   `status` is one of `running | ok | failed | abandoned`; `scripts/status.sh` shows `ok` as
+   `build` is shared by the spec record and every attempt of it, so kiseki's runs table shows them
+   as one group (ids restart per project, so it names the project too). `status` is one of
+   `running | ok | failed | abandoned`; `scripts/status.sh` shows `ok` as
    `done`. The runner holds its resource's claim until the final status is written, so a
    `running` run whose claim is gone, or held by a process that is dead, has lost its runner
    (`running*` in the table). A `done` run that broke a guard of its spec shows as `done(G)`.
