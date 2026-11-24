@@ -83,8 +83,8 @@ question — do not invent a plausible value that will be trusted later.
 On a first run, also copy `config/rules.example.md` to `<paths.projects>/rules.md`. Its "Invalid
 run" section holds the example's general entries and what the human named for their targets,
 "Prefer" what they named for every project; add none of your own. Its gates (`Act alone`, `Ask
-first`, `Never`) stay as the example has them, `<you>` replaced by the human's GitHub owner, until
-the human changes them.
+first`, `Never`) stay as the example has them, `<you>` replaced by the GitHub owner the human
+gives when you ask (without one, drop the lines that name `<you>`), until the human changes them.
 
 On a first run, copy `config/hooks.example.py` next to it as `hooks.py` and implement its two
 functions from the commands that answered in step 1, one case per resource in `env.toml`; an
