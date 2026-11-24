@@ -180,11 +180,17 @@ local optimum.
 | Kind | Designed to | Budget |
 | --- | --- | --- |
 | **exploit** | improve the current best along a mechanism you already believe | full |
-| **explore** | find out whether a different mechanism is worth pursuing at all | small and fixed |
+| **explore** | find out whether a different mechanism is worth pursuing at all | capped before it starts |
 | **falsify** | kill a direction as cheaply as possible | smallest |
 
-- **Reserve roughly a quarter of the queue** for explore and falsify. Tune the ratio, never to zero:
-  six variants of one knob is one experiment run six times.
+- **Explore by information value, not by quota.** Run an explore when what it could change about
+  the next exploits is worth more than the next exploit's gain. It never goes to zero: three
+  exploits on one knob (below) force one.
+- **A numeric knob is searched, not stepped by hand.** Several values of one parameter (learning
+  rate, pruning ratio, batch size) are one experiment whose stage runs the search: a sweep, random
+  search, or a Bayesian or evolutionary optimizer (Optuna and the like) with a fixed number of
+  trials, reporting the best value and every trial. Six variants dispatched one by one is one
+  experiment run six times.
 - **Three consecutive exploits on the same knob** means you are polishing a local optimum. The next
   experiment must be an explore or a falsify.
 - **Two supported results in a line** means that line has earned budget: exploit it harder before
@@ -322,7 +328,7 @@ the session lives, and to leave a record that reads well whenever the human look
 2. The tree is unambiguous: nothing uncommitted, no half-reverted worktree.
 3. Every resource in use has a recorded baseline run. No baseline → the first experiment is
    the baseline.
-4. At least three ready specs, or the hypotheses to write them. One spec is not a stretch.
+4. A ready spec for every free resource, or the hypotheses to write them.
 5. Caps known and written down before spending any of them.
 6. `state/decisions/` items are genuinely non-blocking.
 7. The cheapest spec runs first, end to end, as the canary.
@@ -344,13 +350,17 @@ while not stop():
     write the next spec from the evidence
 ```
 
-- **One experiment in flight per resource**, as many in parallel as there are free resources.
+- **Every free resource busy.** One experiment in flight per resource, as many in parallel as there
+  are free resources, several directions at once, each with its own hypothesis. When the critical
+  path waits on one scarce resource (one training GPU), spend the others on what ranks the options
+  for it: measure every candidate's latency on the benchmark devices before training any, and
+  train first what can still reach the target.
 - **Plan from results, not from the plan.** The queue is a proposal; re-rank after every result.
 - **Never queue the same experiment twice.** A second run is only allowed as a new attempt of a
   failed run (`-a02`).
-- **Keep the queue non-empty.** Below two ready specs, spend the time writing more (a `designer`
-  subagent on the weakest hypothesis) or run a cheap diagnostic that reduces uncertainty. Idle is a
-  failure mode, not a rest.
+- **Keep the queue full.** With fewer ready specs than free resources, spend the time writing
+  more (a `designer` subagent on the weakest hypothesis) or run a cheap diagnostic that reduces
+  uncertainty. Idle is a failure mode, not a rest.
 - **Write as you go.** The decision, `findings.md` and the hypotheses are updated after each run,
   not reconstructed afterwards.
 
