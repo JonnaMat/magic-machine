@@ -46,12 +46,11 @@ backlog the human reads; it is not a place to work around the tool in the meanti
 ~/research/<project>/state/decisions/      # anything parked for the human
 ```
 
-then the fleet and what has been tried:
-
-```bash
-scripts/status.sh            # paths are relative to this repo: env.toml paths.repo
-kiseki ls tool=research-orchestrator kind=experiment tag=<project> --limit 1000000 --json
-```
+then the fleet (`scripts/status.sh`; paths are relative to this repo, `env.toml` `paths.repo`)
+and what has been tried: every experiment run of the project in kiseki (tool
+`research-orchestrator`, kind `experiment`, tag `<project>`), as JSON and without a row limit.
+`kiseki --help` and `kiseki <command> --help` say how; read them once per session rather than
+trusting a command line remembered from elsewhere.
 
 Load **at most one screen per project**. Never read one project's history to decide about another.
 
@@ -65,12 +64,12 @@ experiments/      EXP-001.yaml: one experiment, literal commands, `expect:`
 ```
 
 Runs and hypotheses (below) are not in the project: each one is a directory in kiseki's store
-(`kiseki.json`, `run.log`, stage outputs), listed by `scripts/status.sh` and
-`kiseki ls tag=<project>`.
+(`kiseki.json`, `run.log`, stage outputs), listed by `scripts/status.sh` and in
+kiseki under the tag `<project>`.
 
-The `kiseki ls` above is the first thing you read to know what has been tried: each run with
+That listing is the first thing you read to know what has been tried: each run with
 its params, your `decision` on it once recorded (see `skills/experiment/SKILL.md`), and its
-metrics; `kiseki show <id>` adds its checks and notes. Correct a decision in its record, with
+metrics; the run's full record adds its checks and notes. Correct a decision in its record, with
 the reason added to the notes.
 
 ## Hypotheses
@@ -96,7 +95,8 @@ print(directory)
 EOF
 ```
 
-`kiseki ls kind=hypothesis tag=<project> --json` lists them later; `raw` is each one's directory.
+kiseki lists them later (kind `hypothesis`, tag `<project>`); in its JSON `raw` is each one's
+directory.
 In it, write `H-003.md`:
 
 ```markdown
@@ -117,7 +117,7 @@ In it, write `H-003.md`:
 `verdict` (in `kiseki.json`) is `open`, `testing`, `supported`, `refuted` or `abandoned`;
 change it together with the Status line. The record's `status` stays `ok`. The runs that tested
 it are its `tested by` links (each spec names `hypothesis: H-003`), so there is no evidence table
-to keep; `kiseki ls param.project=<project> param.hypothesis=H-003` lists the hypothesis and its
+to keep; filtering kiseki on the params `project` and `hypothesis` lists the hypothesis and its
 runs (ids restart per project).
 
 ## The loop
@@ -382,7 +382,7 @@ cheapest model in `env.toml: models.watcher`.
 - If the watcher dies, the state on disk is the record: restart it with the same brief.
 - The watcher never edits, launches, or interprets.
 
-If this session dies, resume from `status.sh`, the `kiseki ls` above (a finished run without a
+If this session dies, resume from `status.sh`, the kiseki listing above (a finished run without a
 `decision` is not recorded yet), and the queue. Do not ask the human what happened.
 
 ### Triage
