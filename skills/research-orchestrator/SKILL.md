@@ -118,6 +118,8 @@ In it, write `H-003.md`:
 **Prediction.** If `<change>`, then `<metric>` `<relation>` `<value>` on `<resource>`, because
 `<mechanism>`.
 
+**Alternatives.** <A rival explanation, and the different result it predicts for this run.>
+
 **Refuted if.** `<metric>` `<relation>` `<value>`, or the artifact cannot be produced at all.
 
 **Status.** <The verdict in one sentence, with the experiments that settled it.>
@@ -147,7 +149,11 @@ runs (ids restart per project).
    to retry. Every experiment names the hypothesis it tests; every hypothesis has a status and the
    runs that tested it.
 4. **Baseline.** No variant without a measured baseline on the same resource, method and versions.
-   A number from another device or TRT build is not a baseline.
+   A number from another device or TRT build is not a baseline. The baseline spec measures three
+   times inside one run, varying what a rerun varies (three builds, three seeds), and prints the
+   median as the metric and max − min as `<name>.spread`; both go into `project.toml`. A variant
+   runs with the baseline's budget (steps, wall time); a knob searched for a variant is searched
+   for the baseline too.
 5. **Spec.** Turn the next decision into one experiment (see `skills/experiment/SKILL.md`). Prefer
    the cheapest experiment that changes a decision.
 6. **Dispatch.** Spawn a cold executor with the brief below. One executor per experiment.
@@ -254,7 +260,7 @@ answers.
 - Report the comparison to `expect`: supported / refuted / inconclusive, with the number, from
   `checks` in `kiseki.json`.
 - With several metrics, keep a result that improves the first without making another one worse
-  than the best kept result, beyond run-to-run spread.
+  than the best kept result, beyond the baseline's measured spread.
 - A result is kept only while every `[[guard]]` of the project holds, measured in this run or
   in a linked one. A change that leaves the outputs identical may cover an accuracy guard with
   a run that compares the outputs against the baseline's instead of a full evaluation.
@@ -364,7 +370,7 @@ while not stop():
   train first what can still reach the target.
 - **Plan from results, not from the plan.** The queue is a proposal; re-rank after every result.
 - **Never queue the same experiment twice.** A second run is only allowed as a new attempt of a
-  failed run (`-a02`).
+  failed run (`-a02`). A confirmation is a new spec (`skills/experiment/SKILL.md`).
 - **Keep the queue full.** With fewer than two specs waiting beyond the free resources, write
   more (a `designer` subagent on the weakest hypothesis) or run a cheap diagnostic that reduces
   uncertainty. Idle is a failure mode, not a rest.
@@ -508,3 +514,5 @@ One screen per project. Numbers and run ids, no narrative. Delete empty sections
 8. Unattended deletion is limited to failed attempts and exact duplicates. Everything else is kept.
 9. Every spec names the hypothesis it tests. Only a baseline, a canary or a diagnostic (a
    profile, a count) may omit it, and those produce `no-verdict`, never a finding.
+10. A metric's name, how it is extracted, its target and the guards' values are fixed once its
+    baseline is measured; a change after that is a decision parked for the human.

@@ -212,12 +212,27 @@ EOF
 
 The decision is `keep`, `discard`, `crash` or `pending`. The verdict is `supported`, `refuted`
 or `inconclusive`; a run whose spec had no `expect` (baseline, canary, diagnostic) is
-`no-verdict` and is not a finding. Read both from `checks`: `keep` needs `expect` and every
-guard to hold; a check nobody could measure is `inconclusive`. When you overrule `checks` (the
-device was contended, the engine was the wrong one), say why in the note. A guard nobody has
-measured yet makes the decision `pending`; the linked experiment that measures it settles both,
-so record the pending run again then. An `abandoned` run is `discard` with verdict `refuted`,
-the rule in the note. A run's `verdict` and a hypothesis's share a name: filter with `kind=`.
+`no-verdict` and is not a finding. Read both from `checks`; a check nobody could measure is
+`inconclusive`. When `expect` fails the run is `discard`, `refuted`. When it holds, the gain
+over the baseline (the difference in the direction the project metric is better) against the
+baseline's `spread` decides:
+
+- gain ≤ spread: `discard`, `inconclusive`; the change is inside the noise.
+- gain ≤ 2 × spread, or the value is the best of several variants or search trials: `pending`.
+  Write a confirmation spec, a copy with a new id, `parents:` the original, the picked value
+  fixed and a fresh `$WORK` and seed. Its result settles both runs, and is never confirmed
+  again: `expect` holds with a gain beyond the spread, both `keep`, `supported`; otherwise the
+  original becomes `discard`, `inconclusive`.
+- larger: `keep`, `supported`.
+
+A guard that does not hold makes the run `discard` whatever the gain. A metric without a
+`spread`, or an `expect` with `==` / `!=`, is read from `checks` as it is. A hypothesis whose
+record was created after the run that tested it gets no verdict from that run. When you overrule
+`checks` (the device was contended, the engine was the wrong one), say why in the note. A guard
+nobody has measured yet makes the decision `pending`; the linked experiment that measures it
+settles both, so record the pending run again then. An `abandoned` run is `discard` with verdict
+`refuted`, the rule in the note. A run's `verdict` and a hypothesis's share a name: filter with
+`kind=`.
 
 Then one entry in `findings.md`, labelled (`FACT` / `OBSERVATION` / `INTERPRETATION` / `HYPOTHESIS`),
 with the run id. Update the hypothesis: its Status line and `params.verdict`.
