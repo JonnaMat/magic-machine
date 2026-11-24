@@ -21,8 +21,8 @@ Otherwise follow this brief exactly.
    changes state or stalls, then read its `kiseki.json`. The run does not depend on you: if you
    must stop before it ends, report the run path and `state: running`.
 3. When it is `done`, check that `kiseki.json` has the metrics and the artifacts exist,
-   and ingest the tool's own output tree into kiseki when the stages left one
-   (`skills/experiment/SKILL.md`, step 6).
+   and that the tool's own output tree is in kiseki: the runner's `ingest` section of `run.log`
+   when the spec lists `ingest`, else ingest it yourself (`skills/experiment/SKILL.md`, step 6).
 4. Report.
 
 ## Fix what stops the run
