@@ -471,7 +471,7 @@ as a number. Before the edit, write a claim ledger, `notes/claims-<page>.md` in 
 ```markdown
 | # | Claim (the sentence as it will read) | Source (file + table/page/quote, or run id) | Reported or own reading |
 |---|---|---|---|
-| 1 | DEIM-R18 reaches 0.71 AP_S on db_tl at 960 px | papers/deim.pdf, Table 3 | reported |
+| 1 | <model> reaches <value> <metric> on <dataset> | <paper>.pdf, Table <n> | reported |
 ```
 
 Hand the ledger and the sources as local files (download a PDF first), not your conclusion, to a
