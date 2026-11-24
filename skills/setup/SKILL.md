@@ -90,6 +90,8 @@ On a first run, copy `config/hooks.example.py` next to it as `hooks.py` and impl
 functions from the commands that answered in step 1, one case per resource in `env.toml`; an
 unknown resource raises. `scripts/run.py` calls both before every launch and refuses to start
 while one still raises `NotImplementedError`.
+The optional `trace_resource` samples load, clocks, temperatures and foreign users while a stage
+runs; implement it for a shared device, where another user can start during a run.
 
 Propose the permissions the unattended session needs — the repo's scripts, ssh to the hosts in
 `env.toml`, the tool repos, writes under the projects root — and a deny for edits of `env.toml`
