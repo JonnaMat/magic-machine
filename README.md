@@ -30,7 +30,7 @@ mkdir -p ~/.claude/skills ~/.claude/agents
 for s in research-orchestrator experiment setup; do
   ln -sfn "$PWD/skills/$s" ~/.claude/skills/"$s"
 done
-for a in executor verifier watcher; do
+for a in executor verifier; do
   ln -sf "$PWD/agents/$a.md" ~/.claude/agents/"$a.md"
 done
 ```

@@ -2,7 +2,7 @@
 # Fleet status: one row per run, plus resource claims. Read-only.
 #
 #   status.sh             the table
-#   status.sh --json      the same as JSON (what a watcher reads)
+#   status.sh --json      the same as JSON
 #   status.sh --only DIR  only the runs of DIR, a project directory or one run directory
 #   status.sh --wait      block until a listed run changes state or stalls, then print the table
 #

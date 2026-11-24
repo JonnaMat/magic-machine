@@ -11,9 +11,10 @@ verify what comes back against the artifact, and record what it means.
 
 Two rules carry the design:
 
-1. **Decide vs execute.** You write `experiments/<ID>.yaml`; an executor agent runs its commands
-   verbatim. For a defined experiment you never type an ssh/benchmark/training command yourself.
-   Read-only inspection (`nvidia-smi`, `ls`, `kiseki ls`) is always allowed.
+1. **Decide vs execute.** You write `experiments/<ID>.yaml`; an executor agent launches it
+   through `scripts/run.py`. Whatever produces a result (a build, a benchmark, a training run, on
+   any host) runs only that way, never typed by you, so every number has a claim, a record and
+   provenance. Commands that only look (`nvidia-smi`, `ls`, `kiseki ls`) you run yourself.
 2. **Files are the truth.** Conversation is not state. If it is not in a file, it did not happen.
 
 That includes what you learn along the way. The moment something turns out to be true beyond the
@@ -233,18 +234,17 @@ FORBIDDEN   no spec edits, no new experiments, no interpretation, no commits, no
 | --- | --- |
 | `executor` | launch one spec through `scripts/run.py`, wait, ingest, report; fix broken machinery |
 | `verifier` | independently re-read a headline number; must not be the author |
-| `watcher` | poll the fleet and report transitions; cheapest model available |
 | `designer` | turn one hypothesis into 2–4 costed competing specs (only when you would otherwise guess) |
 | `implementer` | a code or adapter change, or fixing a broken run; hands back a patch you review (a kiseki or orchestrator idea: its own pull request, above) |
 | `analyst` | reduce a pile of artifacts to a table, with the anomaly list |
 | `scout` | literature or existing-implementation search; must return citations |
 
-The first three carry the loop. The rest are optional and earn their cost only when the work is
+The first two carry the loop. The rest are optional and earn their cost only when the work is
 bigger than one context or genuinely parallel — an `analyst` reading 40 logs is worth it; a
 `designer` for one obvious next step is not.
 
 Model per role comes from `env.toml: models:`. Do not spawn an agent to answer what one command
-answers. One watcher for the fleet, never one per experiment.
+answers.
 
 ## Verification
 
@@ -385,17 +385,11 @@ end a turn with a run in flight and no waiter.
 
 Never stream a log into the session (Claude Code: `Monitor` on `tail -f`): every progress line
 wakes you for a turn that changes nothing. A job outside `scripts/run.py` that is expected to
-work runs as the background command itself, so its exit is the one note you get; one this
-session did not start goes to the `watcher` below.
+work runs as the background command itself, so its exit is the one note you get; for one this
+session did not start, the background command is a loop that exits when the job does.
 
-Only where the runtime has no such callback, use a `watcher` agent instead: one for the fleet,
-cheapest model in `env.toml: models.watcher`.
-
-- Every 10–15 minutes, one `scripts/status.sh --json` call, nothing else.
-- Report only transitions and anomalies: started, finished, failed, stalled, artifact missing.
-- Silence is the default. Do not spawn one watcher per experiment, and do not narrate progress.
-- If the watcher dies, the state on disk is the record: restart it with the same brief.
-- The watcher never edits, launches, or interprets.
+A runtime without such a callback calls `scripts/status.sh --json` every 10–15 minutes instead
+and acts only on a transition: started, finished, failed, stalled, artifact missing.
 
 If this session dies, resume from `status.sh`, the kiseki listing above (a finished run without a
 `decision` is not recorded yet), and the queue. Do not ask the human what happened.
@@ -501,7 +495,7 @@ One screen per project. Numbers and run ids, no narrative. Delete empty sections
    `rules.md` lets you do alone. Never `env.toml` or `rules.md`.
 6. Keep artifacts small: metrics, logs, JSON. Reference checkpoints, engines and datasets by path
    and hash; do not copy them.
-7. One executor per experiment; one watcher for the fleet.
+7. One executor per experiment.
 8. Unattended deletion is limited to failed attempts and exact duplicates. Everything else is kept.
 9. Every spec names the hypothesis it tests. Only a baseline, a canary or a diagnostic (a
    profile, a count) may omit it, and those produce `no-verdict`, never a finding.
