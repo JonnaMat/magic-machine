@@ -23,8 +23,9 @@ if it holds for every project, in `facts` in `project.toml` if only for this one
 with `date -u +%F`, with how you know. A path worth pointing at again goes in the same place (in a
 project: `[references]`). When a fact has changed or proves wrong, replace the line, or delete
 it when nothing true is left to say; do not let two disagree. `~/research/rules.md` (what makes a
-run invalid, how to order the work, what needs the human) and `prefer` in `project.toml` are the human's, and so is
-`env.toml`: read them, never write them. A change they need goes to the human as the line to add.
+run invalid, how to order the work, what needs the human) and `prefer` in `project.toml` are the
+human's, and so is `env.toml`: read them, never write them. A change they need goes to the human
+as the line to add.
 
 An idea for improving a tool — a script, an adapter, the runner, a repository a spec calls —
 goes into `~/research/self_improve.md` the moment you have it, one dated entry each: the tool,
