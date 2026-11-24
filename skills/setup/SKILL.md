@@ -121,9 +121,9 @@ are setup problems — fix them or write them down; they are not things to disco
 
 ```bash
 cp -r templates/project ~/research/<project>
-mkdir -p ~/research/<project>/{reports,notes,state/decisions}
+mkdir -p ~/research/<project>/{notes,state/decisions}
 $EDITOR ~/research/<project>/project.toml          # objective, metric, target
-# then write experiments/EXP-001.yaml using the example in skills/experiment/SKILL.md
+# then create the spec EXP-001 as skills/experiment/SKILL.md describes
 ```
 
 Smoke test, cheapest first — stop at the first failure:
