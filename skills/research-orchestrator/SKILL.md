@@ -117,6 +117,8 @@ In it, write `H-003.md`:
 **Prediction.** If `<change>`, then `<metric>` `<relation>` `<value>` on `<resource>`, because
 `<mechanism>`.
 
+**Alternatives.** <A rival explanation, and the different result it predicts for this run.>
+
 **Refuted if.** `<metric>` `<relation>` `<value>`, or the artifact cannot be produced at all.
 
 **Status.** <The verdict in one sentence, with the experiments that settled it.>
@@ -146,7 +148,10 @@ runs (ids restart per project).
    to retry. Every experiment names the hypothesis it tests; every hypothesis has a status and the
    runs that tested it.
 4. **Baseline.** No variant without a measured baseline on the same resource, method and versions.
-   A number from another device or TRT build is not a baseline.
+   A number from another device or TRT build is not a baseline. Measure it three times, varying
+   what a rerun varies (a fresh build, a seed), and write the spread next to the baseline in
+   `project.toml`: a variant differs from the baseline only beyond that spread. A variant gets
+   the baseline's budget (steps, wall time, tuning effort), no more.
 5. **Spec.** Turn the next decision into one experiment (see `skills/experiment/SKILL.md`). Prefer
    the cheapest experiment that changes a decision.
 6. **Dispatch.** Spawn a cold executor with the brief below. One executor per experiment.
@@ -252,7 +257,7 @@ answers. One watcher for the fleet, never one per experiment.
 - Report the comparison to `expect`: supported / refuted / inconclusive, with the number, from
   `checks` in `kiseki.json`.
 - With several metrics, keep a result that improves the first without making another one worse
-  than the best kept result, beyond run-to-run spread.
+  than the best kept result, beyond the baseline's measured spread.
 - A result is kept only while every `[[guard]]` of the project holds, measured in this run or
   in a linked one. A change that leaves the outputs identical may cover an accuracy guard with
   a run that compares the outputs against the baseline's instead of a full evaluation.
@@ -361,8 +366,8 @@ while not stop():
   for it: measure every candidate's latency on the benchmark devices before training any, and
   train first what can still reach the target.
 - **Plan from results, not from the plan.** The queue is a proposal; re-rank after every result.
-- **Never queue the same experiment twice.** A second run is only allowed as a new attempt of a
-  failed run (`-a02`).
+- **Never queue the same experiment twice.** A second run is only a new attempt (`-a02`): of a
+  failed run, or the one confirmation a `keep` may need (`skills/experiment/SKILL.md`).
 - **Keep the queue full.** With fewer than two specs waiting beyond the free resources, write
   more (a `designer` subagent on the weakest hypothesis) or run a cheap diagnostic that reduces
   uncertainty. Idle is a failure mode, not a rest.
@@ -422,7 +427,8 @@ Follow `skills/experiment/SKILL.md` for transient vs repeatable. While unattende
 
 - At most two attempts per spec. A third failure is a parked decision, not a third attempt. An
   attempt the executor launched after fixing the machinery does not count; review its diff.
-  Neither does one that resumes from `$WORK` after a cancellation or a scheduler's time limit.
+  Neither does one that resumes from `$WORK` after a cancellation or a scheduler's time limit,
+  nor the confirmation of a `keep`.
 - Never relax a budget, change a parameter, or try "one more variant" to rescue a stretch.
 - A pipeline that runs but yields no extractable metric is a redesign, not a bug to fix while nobody
   is watching.
@@ -505,3 +511,5 @@ One screen per project. Numbers and run ids, no narrative. Delete empty sections
 8. Unattended deletion is limited to failed attempts and exact duplicates. Everything else is kept.
 9. Every spec names the hypothesis it tests. Only a baseline, a canary or a diagnostic (a
    profile, a count) may omit it, and those produce `no-verdict`, never a finding.
+10. A metric's name, how it is extracted, its target and the guards' values are fixed once its
+    baseline is measured. Changing one after results exist is a decision parked for the human.

@@ -212,9 +212,13 @@ EOF
 
 The decision is `keep`, `discard`, `crash` or `pending`. The verdict is `supported`, `refuted`
 or `inconclusive`; a run whose spec had no `expect` (baseline, canary, diagnostic) is
-`no-verdict` and is not a finding. Read both from `checks`: `keep` needs `expect` and every
-guard to hold; a check nobody could measure is `inconclusive`. When you overrule `checks` (the
-device was contended, the engine was the wrong one), say why in the note. A guard nobody has
+`no-verdict` and is not a finding. Read both from `checks`: `keep` needs `expect` to hold by
+more than the baseline's spread and every guard to hold; a check nobody could measure is
+`inconclusive`. A result picked as the best of several variants, or within twice the spread of
+its threshold, is `pending` until one fresh attempt of the same spec passes `expect` too; record
+both runs. A hypothesis whose record was created after the run that tested it gets no verdict
+from that run. When you overrule `checks` (the device was contended, the engine was the wrong
+one), say why in the note. A guard nobody has
 measured yet makes the decision `pending`; the linked experiment that measures it settles both,
 so record the pending run again then. An `abandoned` run is `discard` with verdict `refuted`,
 the rule in the note. A run's `verdict` and a hypothesis's share a name: filter with `kind=`.
