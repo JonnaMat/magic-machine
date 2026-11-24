@@ -402,6 +402,26 @@ class Run:
         return 0, None
 
 
+def leave_launch_scope() -> str:
+    """Move this process into a systemd user scope of its own; return what happened.
+
+    A runner left in the scope of the shell that launched it (a tmux pane, an agent's app) is
+    killed with that scope, setsid or not.
+    """
+    if not shutil.which("busctl") or "user@" not in Path("/proc/self/cgroup").read_text():
+        return "no systemd user manager, scope unchanged"
+    unit = f"{TOOL}-runner-{os.getpid()}.scope"
+    moved = subprocess.run(
+        ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
+         "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))",
+         unit, "fail", "1", "PIDs", "au", "1", str(os.getpid()), "0"],
+        capture_output=True, text=True, check=False,
+    )
+    if moved.returncode:
+        return f"scope unchanged: {moved.stderr.strip()}"
+    return f"own scope {unit}"
+
+
 def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
     """Detach, execute the run, record how it ended and release the claim."""
     code: int | None
@@ -417,6 +437,7 @@ def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
         os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
         os.dup2(log, 1)
         os.dup2(log, 2)
+        print(f"runner: {leave_launch_scope()}", flush=True)
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
         code, reason = run.execute(versions)
         state = "failed" if code else "ok"
