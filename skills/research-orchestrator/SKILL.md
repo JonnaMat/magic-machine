@@ -23,8 +23,9 @@ if it holds for every project, in `facts` in `project.toml` if only for this one
 with `date -u +%F`, with how you know. A path worth pointing at again goes in the same place (in a
 project: `[references]`). When a fact has changed or proves wrong, replace the line, or delete
 it when nothing true is left to say; do not let two disagree. `~/research/rules.md` (what makes a
-run invalid, how to order the work) and `prefer` in `project.toml` are the human's, and so is
-`env.toml`: read them, never write them. A change they need goes to the human as the line to add.
+run invalid, how to order the work, what needs the human) and `prefer` in `project.toml` are the
+human's, and so is `env.toml`: read them, never write them. A change they need goes to the human
+as the line to add.
 
 An idea for improving a tool — a script, an adapter, the runner, a repository a spec calls —
 goes into `~/research/self_improve.md` the moment you have it, one dated entry each: the tool,
@@ -37,7 +38,8 @@ backlog the human reads; it is not a place to work around the tool in the meanti
 ~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles, and
                                            # the references of every project
 ~/research/rules.md                        # the human's rules for every project: what makes a
-                                           # run invalid, how to order the work (prefer)
+                                           # run invalid, how to order the work (prefer), and
+                                           # the gates (Act alone, Ask first, Never)
 ~/research/facts.md                        # what holds for every project: the human's facts
                                            # and what sessions learned
 ~/research/<project>/project.toml          # objective, metric, baseline, target
@@ -261,19 +263,13 @@ and say why the direction was dropped.
 
 Act alone: reading, analysis, authoring specs, launching within `env.toml: caps:`, retrying a
 failure, ingesting into kiseki, editing the project's own files, adding to `~/research/facts.md`
-and `~/research/self_improve.md`. For a repository under `github.com/JonnaMat`, also: making the
-change on a branch named as that repository names its own, pushing that branch and opening a pull
-request for the human to review — never a commit on its default branch.
+and `~/research/self_improve.md`.
 
-**Ask first:** flashing/rebooting a device or changing firmware/DRIVE OS; changes to shared code or
-anything on the main branch; another person's jobs or shared infrastructure; deleting anything an
-experiment, finding or decision references.
-
-**Never, unless the human types it in this session:** `git push`, or a commit on a repository's
-default branch; the one exception is the pull-request branch of a `JonnaMat` repository above.
-Code experiments commit in a worktree of the tool's repo, on a branch named as that repo names
-its own: `exp/<topic>` for an experiment, `feat/<topic>` or `fix/<topic>` for a change meant to
-stay. The human reviews and pushes, or, on a `JonnaMat` repository, reviews the pull request.
+Everything else is gated by the human's rules in `~/research/rules.md`: `Act alone` adds to the
+list above and wins where it overlaps the other two, `Ask first` needs the human's yes, and `Never`
+happens only when the human types it in this session. Each missing section falls back on its own:
+without `Ask first`, ask before anything not listed above; without `Never`, no `git push` and no
+commit on a repository's default branch unless the human types it in this session.
 
 When blocked, **park it** and keep working:
 
@@ -482,8 +478,8 @@ One screen per project. Numbers and run ids, no narrative. Delete empty sections
 3. Never edit an experiment spec after its first run. A changed design is a new ID.
 4. Never report a number you did not read from an artifact.
 5. Write only inside the project, the run directory, `~/research/.state/`,
-   `~/research/facts.md`, `~/research/self_improve.md`, kiseki, and `/tmp` — and a pull-request
-   branch of a `JonnaMat` repository. Never `env.toml`.
+   `~/research/facts.md`, `~/research/self_improve.md`, kiseki, and `/tmp`, plus what
+   `rules.md` lets you do alone. Never `env.toml` or `rules.md`.
 6. Keep artifacts small: metrics, logs, JSON. Reference checkpoints, engines and datasets by path
    and hash; do not copy them.
 7. One executor per experiment; one watcher for the fleet.
