@@ -62,7 +62,9 @@ and what has been tried: every experiment run of the project in kiseki (tool
 `research-orchestrator`, kind `experiment`, tag `<project>`), as JSON and without a row limit,
 and its specs (kind `spec`): a spec without `attempts` has not run yet.
 `kiseki --help` and `kiseki <command> --help` say how; read them once per session rather than
-trusting a command line remembered from elsewhere.
+trusting a command line remembered from elsewhere. `kiseki schema research-orchestrator` lists
+every field of this tool's records (kinds, params such as `decision`, `verdict` and
+`prediction`, checks, links): the contract every record you write meets.
 
 Load **at most one screen per project**. Never read one project's history to decide about another.
 

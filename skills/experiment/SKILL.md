@@ -156,7 +156,8 @@ What the runner does, in order:
    (`$RUN`), named `<project>_<EXP>_<attempt>_<stamp>`. Copies `run.py`, `hooks.py` and the spec
    into its `runner/` as they were at launch and writes `kiseki.json` there, status `running`.
    kiseki reads that file again whenever runs are listed, so the record in kiseki is the
-   run's state from launch on, and the only progress signal anyone else can see:
+   run's state from launch on, and the only progress signal anyone else can see (every field:
+   `kiseki schema research-orchestrator`):
 
 ```json
 {
