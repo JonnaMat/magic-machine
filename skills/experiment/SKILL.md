@@ -108,7 +108,8 @@ One command launches the run. It returns at once with the run directory; the sta
 detached process that outlives this session:
 
 ```bash
-scripts/run.py ~/research/<project>/experiments/EXP-001.yaml        # a retry adds: a02
+scripts/run.py ~/research/<project>/experiments/EXP-001.yaml        # a01, a retry a02, ...: the
+                                                                    # attempt after the highest in kiseki
 scripts/run.py ~/research/<project>/experiments/EXP-001.yaml --smoke        # smoke first
 ```
 
@@ -142,7 +143,7 @@ What the runner does, in order:
    `status` is one of `running | ok | failed | abandoned`; `scripts/status.sh` shows `ok` as
    `done`. The runner holds its resource's claim until the final status is written, so a
    `running` run whose claim is gone, or held by a process that is dead, has lost its runner
-   (`running*` in the table). `links` name the runs this one relates to: it `ran` the tool
+   (`running*` in the table). A `done` run that broke a guard of its spec shows as `done(G)`. `links` name the runs this one relates to: it `ran` the tool
    runs ingested with its project, experiment and attempt as tags (step 6), is `child of` every
    experiment in the spec's `parents`, a `retry of` the attempt before it, and `tests` the spec's
    hypothesis. These are kiseki's link types; it shows them on both runs' pages, there as
