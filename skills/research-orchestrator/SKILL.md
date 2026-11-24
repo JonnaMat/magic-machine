@@ -387,11 +387,7 @@ end a turn with a run in flight and no waiter.
 
 Never stream a log into the session (Claude Code: `Monitor` on `tail -f`): every progress line
 wakes you for a turn that changes nothing. A job outside `scripts/run.py` that is expected to
-work runs as the background command itself, so its exit is the one note you get; for one this
-session did not start, the background command is a loop that exits when the job does.
-
-A runtime without such a callback calls `scripts/status.sh --json` every 10–15 minutes instead
-and acts only on a transition: started, finished, failed, stalled, artifact missing.
+work runs as the background command itself, so its exit is the one note you get.
 
 If this session dies, resume from `status.sh`, the kiseki listing above (a finished run without a
 `decision` is not recorded yet), and the queue. Do not ask the human what happened.
