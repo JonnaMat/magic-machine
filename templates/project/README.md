@@ -10,14 +10,11 @@ One research question, its evidence, and every run that produced it.
 | `state/decisions/` | orchestrator | **answer these** — they are the only thing blocking it |
 | `notes/` | you and orchestrator | working notes; what holds beyond a run goes into `facts` |
 | `ideas.md` | you and orchestrator | add an idea whenever you have one |
-| `experiments/` | orchestrator | read; immutable once run |
 | `findings.md` | orchestrator | read — this is the evidence |
 | `work/` | the experiments' stages | don't touch: checkpoints the attempts of one experiment share |
-| `reports/` | orchestrator | read |
 
-`state/decisions/`, `notes/` and `reports/` appear the first time something is written into them.
-`experiments/` is here from the start with a note on what goes in it: one spec per design. The
-runs, with the orchestrator's decision on each, and the hypotheses are in kiseki
+`state/decisions/` and `notes/` appear the first time something is written into them. The specs,
+the runs with the orchestrator's decision on each, the hypotheses and the reports are in kiseki
 (tag `<project>`); refuted hypotheses stay.
 
 Everything else is evidence and working state. If you find yourself editing it, the method is

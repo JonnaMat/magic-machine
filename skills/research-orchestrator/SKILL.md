@@ -11,7 +11,7 @@ verify what comes back against the artifact, and record what it means.
 
 Two rules carry the design:
 
-1. **Decide vs execute.** You write `experiments/<ID>.yaml`; an executor agent launches it
+1. **Decide vs execute.** You write the experiment spec; an executor agent launches it
    through `scripts/run.py`. Whatever produces a result (a build, a benchmark, a training run, on
    any host) runs only that way, never typed by you, so every number has a claim, a record and
    provenance. Commands that only look (`nvidia-smi`, `ls`, `kiseki ls`) you run yourself.
@@ -71,12 +71,11 @@ Load **at most one screen per project**. Never read one project's history to dec
 project.toml      objective, metrics with baseline and target, guards
 findings.md       labelled entries: FACT / OBSERVATION / INTERPRETATION / HYPOTHESIS
 ideas.md          everything worth trying: in progress, open, waiting, done, dropped
-experiments/      EXP-001.yaml: one experiment, literal commands, `expect:`
 ```
 
-Runs and hypotheses (below) are not in the project: each one is a directory in kiseki's store
-(`kiseki.json`, `run.log`, stage outputs), listed by `scripts/status.sh` and in
-kiseki under the tag `<project>`.
+Specs (`skills/experiment/SKILL.md`), runs, hypotheses and reports (below) are not in the
+project: each one is a directory in kiseki's store (`kiseki.json`, its files), listed in kiseki
+under the tag `<project>`; `scripts/status.sh` shows the runs.
 
 That listing is the first thing you read to know what has been tried: each run with
 its params, your `decision` on it once recorded (see `skills/experiment/SKILL.md`), and its
@@ -93,22 +92,26 @@ single quotes, an apostrophe in it as `'\''`:
 
 ```bash
 dir=$(kiseki start research-orchestrator <project>_H-003) &&
-  python3 - "$dir" <project> H-003 '<short title>' <<'EOF'
+  python3 - "$dir" <project> H-003 \
+    '{"metric": "gpu_compute_ms.p50", "relation": "<=", "value": 18.0, "resource": "thor-1"}' \
+    '<short title>' <<'EOF'
 import json, pathlib, sys
-directory, project, hypothesis, *title = pathlib.Path(sys.argv[1]), *sys.argv[2:]
+directory, project, hypothesis, prediction, *title = pathlib.Path(sys.argv[1]), *sys.argv[2:]
 record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
 record |= {"kind": "hypothesis", "status": "ok", "notes_file": f"{hypothesis}.md",
            "name": " — ".join([hypothesis, *title]),
-           "params": {"project": project, "hypothesis": hypothesis, "verdict": "open"},
+           "params": {"project": project, "hypothesis": hypothesis, "verdict": "open",
+                      "prediction": json.loads(prediction)},
            "tags": [project, hypothesis]}
 (directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
 print(directory)
 EOF
 ```
 
-kiseki lists them later (kind `hypothesis`, tag `<project>`); in its JSON `raw` is each one's
-directory.
-In it, write `H-003.md`:
+`prediction` is the Prediction line below as data, the shape of a spec's `expect` plus the
+resource; a spec that tests the hypothesis copies it into its `expect`, or says in its question
+why it differs. kiseki lists hypotheses later (kind `hypothesis`, tag `<project>`); in its JSON
+`raw` is each one's directory. In it, write `H-003.md`:
 
 ```markdown
 # H-003 — <short title>
@@ -440,7 +443,7 @@ it as `running` in the report and record its decision when it lands.
 
 After each report, and when the human asks for a review, spawn the `staff-researcher` (model
 `env.toml: models.staff-researcher`) with the project directory and the latest report, and save
-its answer beside that report as `<stamp>.staff.md`. Its `directions` go into `ideas.md`, marked
+its answer as `staff.md` in the report's directory. Its `directions` go into `ideas.md`, marked
 `(staff <date>)`, and are ranked like any other idea; check its `critique` against the runs
 before acting on it, and write what you change because of it into `findings.md` as an
 `INTERPRETATION`; its `improve` lines take the path of a tool idea at the top. Before an
@@ -455,10 +458,15 @@ advises; you decide.
 - Do not surface: routine stage transitions.
 - When asked for status: the table, plus the single most important open question.
 
-After an unattended stretch, write `~/research/<project>/reports/<stamp>.md`, where `<stamp>` matches
-the run names (`date -u +%Y-%m-%dT%H-%MZ`). If several projects ran, also write
-`~/research/reports/<stamp>.md` with just the merged table. This is the answer to "what happened" —
-write it before answering that question in chat.
+After an unattended stretch, write the report as a kiseki record: `kiseki start
+research-orchestrator <project>_report_<stamp>` (`<stamp>` as in the run names, `date -u
++%Y-%m-%dT%H-%MZ`) prints its directory; write `report.md` there, and in its `kiseki.json` set
+kind `report`, status `ok`, name `<project> — report <stamp>`, `notes_file` `report.md`, params
+`{"project": "<project>"}`, tags `["<project>"]` and one `reports` link per run in its table
+(`{"rel": "reports", "to": {"tool": "research-orchestrator", "param.project": ...,
+"param.experiment": ..., "param.attempt": ...}}`). If several projects ran, one more such
+record, tagged with every project, holds just the merged table. The newest record of kind
+`report` is the answer to "what happened": write it before answering that question in chat.
 
 ```markdown
 # <project> — report <stamp>

@@ -43,7 +43,7 @@ and set this machine up.` It writes `env.toml` and `hooks.py` under
 
 ```bash
 cp -r templates/project ~/research/my-project
-mkdir -p ~/research/my-project/{reports,notes,state/decisions}
+mkdir -p ~/research/my-project/{notes,state/decisions}
 $EDITOR ~/research/my-project/project.toml      # objective, metric, target
 cd ~/research && claude
 ```
