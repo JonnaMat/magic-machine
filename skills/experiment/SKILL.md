@@ -10,7 +10,36 @@ do not create it.
 
 ## Author the spec
 
-`~/research/<project>/experiments/EXP-001.yaml`:
+A spec is a record in kiseki, like a hypothesis: kind `spec`, the YAML a file in the record's
+directory. Create the record with one command (the hypothesis `-` for a baseline, canary or
+diagnostic; the question in single quotes, an apostrophe as `'\''`):
+
+```bash
+dir=$(python3 - <project> EXP-001 H-003 '<the question>' <<'EOF'
+import json, pathlib, subprocess, sys
+project, experiment, hypothesis, question = sys.argv[1:]  # checked before anything is created
+params = {"project": project, "experiment": experiment}
+links = []
+if hypothesis != "-":
+    params["hypothesis"] = hypothesis
+    tested = {"tool": "research-orchestrator", "kind": "hypothesis",
+              "param.project": project, "param.hypothesis": hypothesis}
+    links.append({"rel": "tests", "to": tested})
+started = subprocess.run(["kiseki", "start", "research-orchestrator", f"{project}_{experiment}"],
+                         capture_output=True, text=True, check=True)
+directory = pathlib.Path(started.stdout.split()[-1])
+record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
+record |= {"kind": "spec", "status": "ok", "name": f"{experiment} — {question}",
+           "notes": question, "params": params, "tags": [project, experiment], "links": links}
+(directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
+print(directory)
+EOF
+)
+```
+
+Then write the spec into that directory, `$dir/EXP-001.yaml`. A failure before the record exists
+creates nothing; one after it leaves a record to `kiseki rm` before the next try. kiseki lists specs
+later (kind `spec`, tag `<project>`); in its JSON `raw` is each one's directory.
 
 ```yaml
 schema: 1
@@ -99,7 +128,8 @@ Rules:
 - **`hypothesis:` names the statement this tests.** Omit it only for a baseline or a canary. A spec
   that tests nothing in particular is a way of avoiding a decision. The record carries it as
   `params.hypothesis` and a `tests` link to the hypothesis record, so filtering kiseki
-  on the params `project` and `hypothesis` lists every run that tested it.
+  on the params `project` and `hypothesis` lists the hypothesis, its specs and every run that
+  tested it.
 - One spec = one attempt history. If the design changes, write `EXP-002` with `parents: [EXP-001]`.
 
 ## Execute (executor)
@@ -108,9 +138,9 @@ One command launches the run. It returns at once with the run directory; the sta
 detached process that outlives this session:
 
 ```bash
-scripts/run.py ~/research/<project>/experiments/EXP-001.yaml        # a01, a retry a02, ...: the
-                                                                    # attempt after the highest in kiseki
-scripts/run.py ~/research/<project>/experiments/EXP-001.yaml --smoke        # smoke first
+scripts/run.py <spec directory>/EXP-001.yaml          # a01, a retry a02, ...: the attempt
+                                                      # after the highest in kiseki
+scripts/run.py <spec directory>/EXP-001.yaml --smoke  # smoke first
 ```
 
 Exit 3 means the resource is claimed or in use (the holder is printed); exit 4 means kiseki
@@ -143,11 +173,12 @@ What the runner does, in order:
    `status` is one of `running | ok | failed | abandoned`; `scripts/status.sh` shows `ok` as
    `done`. The runner holds its resource's claim until the final status is written, so a
    `running` run whose claim is gone, or held by a process that is dead, has lost its runner
-   (`running*` in the table). A `done` run that broke a guard of its spec shows as `done(G)`. `links` name the runs this one relates to: it `ran` the tool
-   runs ingested with its project, experiment and attempt as tags (step 6), is `child of` every
+   (`running*` in the table). A `done` run that broke a guard of its spec shows as `done(G)`.
+   `links` name the runs this one relates to: it is an `attempt of` its spec record, `ran` the
+   tool runs ingested with its project, experiment and attempt as tags (step 6), is `child of` every
    experiment in the spec's `parents`, a `retry of` the attempt before it, and `tests` the spec's
    hypothesis. These are kiseki's link types; it shows them on both runs' pages, there as
-   `run by`, `parent of`, `retried by` and `tested by`.
+   `attempts`, `run by`, `parent of`, `retried by` and `tested by`.
    `scripts/status.sh` reads the experiment records from kiseki and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `run.log` (stdout and stderr, stage by stage), `progress.jsonl` if

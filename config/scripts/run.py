@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run one experiment spec, detached: claim, provenance, stages, metrics, kiseki record, release.
 
-    run.py <project>/experiments/<EXP>.yaml [attempt] [--smoke]
+    run.py <spec directory>/<EXP>.yaml [attempt] [--smoke]
 
 Without an attempt, the run is the one after the experiment's highest attempt in kiseki (a01
 for the first).
@@ -174,14 +174,17 @@ def check_condition(condition: dict[str, Any], metrics: dict[str, float]) -> boo
 
 
 def list_links(spec: dict[str, Any], attempt: str, project: str) -> list[dict[str, Any]]:
-    """Return an attempt's links in kiseki: tool runs, parents, retried attempt, hypothesis."""
+    """Return an attempt's links in kiseki: spec, tool runs, parents, retry, hypothesis."""
     target = {"tool": TOOL, "param.project": project}
-    links: list[dict[str, Any]] = [{"rel": "ran", "to": {"tag": [project, spec["id"], attempt]}}]
+    links: list[dict[str, Any]] = [
+        {"rel": "attempt of", "to": {**target, "kind": "spec", "param.experiment": spec["id"]}},
+        {"rel": "ran", "to": {"tag": [project, spec["id"], attempt]}},
+    ]
     if spec.get("hypothesis"):
         tested = {**target, "kind": "hypothesis", "param.hypothesis": spec["hypothesis"]}
         links.append({"rel": "tests", "to": tested})
     links += [
-        {"rel": "child of", "to": {**target, "param.experiment": parent}}
+        {"rel": "child of", "to": {**target, "kind": "experiment", "param.experiment": parent}}
         for parent in spec.get("parents") or []
     ]
     numbered = re.fullmatch(r"(\D*)(\d+)", attempt)
@@ -442,7 +445,7 @@ def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
 def main() -> int:
     """Claim the resource and the run directory, then hand the run to a detached child."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("spec", type=Path, help="<project>/experiments/<EXP>.yaml")
+    parser.add_argument("spec", type=Path, help="<spec directory>/<EXP>.yaml")
     parser.add_argument("attempt", nargs="?", help="default: the one after the highest in kiseki")
     parser.add_argument("--smoke", action="store_true", help="run the spec's smoke first")
     args = parser.parse_args()
@@ -450,7 +453,10 @@ def main() -> int:
     spec_path = args.spec.expanduser().resolve()
     spec = yaml.safe_load(spec_path.read_text())
     resource = spec["resource"]
-    project = spec_path.parent.parent
+    projects = Path(os.environ.get("RO_PROJECTS") or "~/research").expanduser()
+    project = projects / spec.get("project", "")
+    if not spec.get("project") or not project.is_dir():
+        parser.error(f"the spec's project {spec.get('project')!r} is no directory in {projects}")
     args.attempt = args.attempt or name_next_attempt(project.name, spec["id"])
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H-%MZ")
     name = f"{project.name}_{spec['id']}_{args.attempt}_{stamp}"
@@ -458,7 +464,6 @@ def main() -> int:
         parser.error("--smoke: the spec has no smoke command")
     hooks = load_hooks()
 
-    projects = Path(os.environ.get("RO_PROJECTS") or "~/research").expanduser()
     claim = projects / ".state" / "resources" / resource
     claim.parent.mkdir(parents=True, exist_ok=True)
     try:
