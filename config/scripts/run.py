@@ -223,6 +223,8 @@ class Run:
     project: Path
     directory: Path
     smoke: bool
+    hooks: ModuleType | None = None
+    foreign: list[str] = dataclasses.field(init=False, default_factory=list)
     environment: dict[str, str] = dataclasses.field(init=False)
     record: dict[str, Any] = dataclasses.field(init=False)
     next_poll: float = dataclasses.field(init=False, default=0.0)
@@ -299,6 +301,21 @@ class Run:
                 value = measured[rule["metric"]]
                 raise Abandoned(f"{rule['metric']} = {value} {rule['relation']} {rule['value']}")
 
+    def trace_resource(self) -> None:
+        """Append one sample of the optional hooks.trace_resource to resource_trace.jsonl."""
+        trace = getattr(self.hooks, "trace_resource", None)
+        if trace is None:
+            return
+        try:
+            sample = trace(self.spec["resource"])
+        except Exception as error:  # noqa: BLE001
+            sample = {"error": f"{type(error).__name__}: {error}"}
+        stage = self.record["params"].get("stage")
+        with (self.directory / "resource_trace.jsonl").open("a") as stream:
+            stream.write(json.dumps({"at": make_timestamp(), "stage": stage, **sample}) + "\n")
+        for user in sample.get("foreign") or []:
+            self.foreign.append(f"{make_timestamp()} {stage}: {user}")
+
     def run_command(self, command: str, timeout: str | None, watch: bool = False) -> int:
         """Run a command in the run directory and return its exit code, 124 when it timed out."""
         argv = ["bash", "-c", command]
@@ -309,6 +326,8 @@ class Run:
         )
         try:
             while True:
+                if watch:
+                    self.trace_resource()
                 try:
                     return process.wait(timeout=POLL_SECONDS)
                 except subprocess.TimeoutExpired:
@@ -416,6 +435,15 @@ class Run:
             }
             for role, condition in conditions
         ]
+        if self.foreign:
+            checks.append(
+                {
+                    "role": "resource",
+                    "rule": "nothing else used the resource during the stages",
+                    "measured": "; ".join(self.foreign[:5]),
+                    "holds": False,
+                }
+            )
         self.record["metrics"].update(metrics)
         self.write_record(checks=checks)
         return 0, None
@@ -527,7 +555,7 @@ def main() -> int:
         if started.returncode:
             print(f"KISEKI: {started.stderr.strip()}")
             return 4
-        run = Run(spec, args.attempt, project, Path(started.stdout.strip()), args.smoke)
+        run = Run(spec, args.attempt, project, Path(started.stdout.strip()), args.smoke, hooks)
         (run.directory / "runner").mkdir()
         Path(run.environment["WORK"]).mkdir(parents=True, exist_ok=True)
         for source in (Path(__file__), HOOKS, spec_path):
