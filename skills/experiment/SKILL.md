@@ -68,6 +68,7 @@ provenance: {repos: [~/src/trt-bench, ~/models/encoder.onnx]}  # git state; file
 # The same pipeline at its smallest size; `run.py --smoke` runs it first, 5-minute limit.
 smoke: |
   cd ~/src/trt-bench && ./bench.sh --config ptv3 --level min --out "$RUN/smoke"
+ingest: ["$WORK/artifacts"]     # tool trees kiseki takes in after the last stage
 stages:
   - name: build
     run: |
@@ -110,6 +111,11 @@ Rules:
   at least one file after the stage, or the stage failed. The run directory holds small files
   only: a tool's own output tree goes to `$WORK/artifacts/` (step 6 hands it to kiseki), and
   engines, checkpoints and datasets stay where they are, referenced by path and hash in the note.
+- **`ingest` lists the tool trees kiseki takes in after the last stage** (`ingest:
+  ["$WORK/artifacts", "$WORK/ref"]`): the runner copies each into kiseki tagged with the project,
+  the experiment and the attempt, the tags the run's `ran` link looks for. A missing directory
+  or a failing ingest fails the run. Name every tree a stage writes for kiseki, a second fetched
+  one included.
 - **`expect` is required for anything called an experiment.** Relation is one of `< <= > >= == !=`.
   A run without it (baseline, canary, diagnostic) cannot produce a verdict.
 - **`guards` are what a result must also meet**: another operating point that must not get
@@ -214,11 +220,13 @@ Once the run is `done`:
    `ptv3-inference-benchmarks`) also gets its own records, straight from the tool's artifacts
    folder. The stage leaves the tool's tree in `$WORK/artifacts/` (`<branch>/...` as the tool
    writes it, engines included), not in the run directory, and its `metrics` read from there.
-   Ingest that tree (`~/research/<project>/work/<EXP>/artifacts`) into kiseki as a copy, tagged
-   with the project, the experiment and the attempt, which is what the run's `ran` link looks
-   for (`kiseki ingest --help`), naming the tool when kiseki does not detect it, and report every
-   id it prints (one per bench or replay). A line `skip ...` means nothing was taken in: report it.
-   Listing the experiment's tag then shows the run and one row per bench or replay.
+   When the spec lists it under `ingest`, the runner has taken it in already (section `ingest` of
+   `run.log`): report the ids it printed. A spec without `ingest`: ingest that tree
+   (`~/research/<project>/work/<EXP>/artifacts`) into kiseki as a copy, tagged with the project,
+   the experiment and the attempt, which is what the run's `ran` link looks for (`kiseki ingest
+   --help`), naming the tool when kiseki does not detect it, and report every id it prints (one per
+   bench or replay). A line `skip ...` means nothing was taken in: report it. Listing the
+   experiment's tag then shows the run and one row per bench or replay.
 
 7. Report: run path, stage exit codes, metrics, kiseki id, provenance gaps. **No interpretation.**
 
