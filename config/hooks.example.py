@@ -11,3 +11,9 @@ def list_resource_users(resource: str) -> list[str]:
 def probe_resource(resource: str) -> dict[str, str]:
     """Return the versions a baseline and a variant measured on this resource must share."""
     raise NotImplementedError("probe_resource")
+
+
+# Optional: run.py calls it about once a minute while a stage runs and writes each sample to
+# resource_trace.jsonl; any `foreign` entry fails the run's `resource` check.
+# def trace_resource(resource: str) -> dict:
+#     """Return load, clocks and temperatures now, and `foreign`: other users, one line each."""

@@ -422,6 +422,7 @@ If this session dies, resume from `status.sh`, the kiseki listing above (a finis
 | `abandoned` | the spec's own `abandon_if` rule matched | a result: record it as refuted, do not rerun |
 | `failed` with the same error twice | repeatable breakage | stop retrying; park with the failing line |
 | `done` but no metrics in `kiseki.json` | not a result | treat as failed; the executor's report is wrong |
+| a `resource` check that does not hold | something else used the device during the stages (`resource_trace.jsonl`) | an invalid run per `rules.md`: record it `discard`, `inconclusive`, and rerun |
 | metric wildly better than baseline | suspect | check provenance first (wrong precision, cached artifact), then rerun |
 | metric identical to 4 significant figures | suspect | same check; a real gain rarely reproduces exactly |
 | claim held by a dead pid | the runner died | release it, note it, retry |
