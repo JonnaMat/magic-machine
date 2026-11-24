@@ -245,6 +245,7 @@ class Run:
             **json.loads((self.directory / "kiseki.json").read_text()),
             "kind": "experiment",
             "name": f"{self.spec['id']} {self.attempt}",
+            "build": f"{self.project.name}-{self.spec['id']}",
             "ended": None,
             "params": {
                 "project": self.project.name,
