@@ -437,12 +437,12 @@ it as `running` in the report and record its decision when it lands.
 ## Staff review
 
 After each report, and when the human asks for a review, spawn the `staff-researcher` (model
-`env.toml: models.staff-researcher`) with the project directory and the latest report, and save
-its answer beside that report as `<stamp>.staff.md`. Its `directions` go into `ideas.md`, marked `(staff <date>)`, and are ranked
-like any other idea; check its `critique` against the runs before acting on it, and write what
-you change because of it into `findings.md` as an `INTERPRETATION`; its `improve` lines take the
-path of a tool idea at the top. Before an experiment that costs more than a few GPU-hours you may
-also give it the spec to attack. It advises; you decide.
+`env.toml: models.staff-researcher`) with the project directory and the latest report, and save its
+answer beside that report as `<stamp>.staff.md`. Its `directions` go into `ideas.md`, marked `(staff
+<date>)`, and are ranked like any other idea; check its `critique` against the runs before acting on
+it, and write what you change because of it into `findings.md` as an `INTERPRETATION`; its `improve`
+lines take the path of a tool idea at the top. Before an experiment that costs more than a few
+GPU-hours you may also give it the spec to attack. It advises; you decide.
 
 ## Reporting
 
