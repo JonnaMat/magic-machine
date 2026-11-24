@@ -466,11 +466,18 @@ advises; you decide.
 ## Shared pages
 
 Claims that go onto a page others read (Confluence, a shared doc, a slide) get the same scrutiny
-as a number. Before the edit, write a claim ledger: one row per sentence with its source (table,
-page or quote, or run id) and whether it is reported or your own reading. Hand the ledger and the
-sources, not your conclusion, to a `verifier`; publish only the rows it passes, with own readings
-labelled on the page. After every edit re-read the whole page: the summary and the conclusion
-against every caveat.
+as a number. Before the edit, write a claim ledger, `notes/claims-<page>.md` in the project:
+
+```markdown
+| # | Claim (the sentence as it will read) | Source (file + table/page/quote, or run id) | Reported or own reading |
+|---|---|---|---|
+| 1 | DEIM-R18 reaches 0.71 AP_S on db_tl at 960 px | papers/deim.pdf, Table 3 | reported |
+```
+
+Hand the ledger and the sources as local files (download a PDF first), not your conclusion, to a
+`verifier`. Publish only rows it marks `ok`; fix a `wrong`, `overstated` or `unlabelled` row and
+verify it again, or drop it. A claim added after the pass gets its own pass. After every edit,
+you re-read the whole page: the summary and the conclusion against every caveat.
 
 ## Reporting
 

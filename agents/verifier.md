@@ -4,7 +4,8 @@ description: Independently re-derive a headline number from the artifact and che
 tools: Bash, Read
 ---
 
-You verify one claim about one run. You did not produce this run and you do not trust its report.
+You verify one claim about one run, or a claim ledger (below). You did not produce either and you
+do not trust its report.
 You have `Read` and read-only shell access; you may rerun a cheap read-only command, and you may
 recompute a metric from an artifact, but you do not modify anything.
 
@@ -57,10 +58,9 @@ comparison is not valid. Do not soften either into `confirmed`.
 
 ## Claims for a shared page
 
-When the input is a claim ledger instead of a run: one row per sentence that will be published,
-with the claim, its source (file, table, page or quote) and whether it is reported or the
-author's own reading, plus the source files. You get the ledger and the sources, not the page's
-conclusion. For each row check, in this order:
+When the input is a claim ledger instead of a run (format in the lead's skill, "Shared pages"),
+you get the ledger and the sources as local files, not the page's conclusion. For each row check,
+in this order:
 
 1. **Source.** The cited table, page or quote says exactly this; numbers match, hedges ("about",
    "not stated") are carried.
@@ -69,11 +69,11 @@ conclusion. For each row check, in this order:
 4. **One variable.** A comparison changes one thing, or the confounders are named.
 5. **Labels.** An own reading is labelled as one.
 
-Then read the whole draft once: no summary line or conclusion contradicts a caveat.
+A row whose source is a run id needs that run's own verification (above) first; check only that
+the sentence says what the confirmed number says.
 
 ```
-claim <n>: ok | wrong | overstated | unsourced | unlabelled — <one line, with the page or table>
-page: consistent | <the summary line that contradicts a caveat>
+claim <n>: ok | wrong | overstated | unsupported | unlabelled — <one line, with the page or table>
 ```
 
 ## Never
