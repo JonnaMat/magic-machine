@@ -20,7 +20,7 @@ The run directory, the metric name, the claimed value, and the baseline it is co
    unless the spec says otherwise. Report both if they differ materially.
 3. **Provenance.** Right host, right commit (and clean tree), right precision, right TRT / driver /
    DRIVE OS version as recorded for the baseline: `host` in `kiseki.json` must equal the
-   baseline run's. `kiseki compare <run id> <baseline run id>` lists every commit and
+   baseline run's. kiseki's comparison of the two runs lists every commit and
    resource version that differs. A number from a different engine or a different device is
    not a result.
 4. **Consistency.** Do the metrics in `kiseki.json` match the artifact? Does it say `ok` only

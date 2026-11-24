@@ -18,7 +18,7 @@ One research question, its evidence, and every run that produced it.
 `state/decisions/`, `notes/` and `reports/` appear the first time something is written into them.
 `experiments/` is here from the start with a note on what goes in it: one spec per design. The
 runs, with the orchestrator's decision on each, and the hypotheses are in kiseki
-(`kiseki ls tag=<project>`); refuted hypotheses stay.
+(tag `<project>`); refuted hypotheses stay.
 
 Everything else is evidence and working state. If you find yourself editing it, the method is
 leaking into your hands — tell the orchestrator what to change instead.
