@@ -6,8 +6,8 @@ time, has a cold executor run it, verifies the numbers against the artifacts and
 mean, unattended for hours while the human drops in.
 
 No framework and no daemon: a project is a few Markdown, TOML and YAML files, and every run,
-its decision and every hypothesis is a record in [kiseki](https://github.com/JonnaMat/kiseki) (`kiseki` on
-`PATH`).
+its decision and every hypothesis is a record in [kiseki](https://github.com/JonnaMat/kiseki)
+(`kiseki` on `PATH`).
 
 ## Design rules
 
