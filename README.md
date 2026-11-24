@@ -1,24 +1,23 @@
 # research-orchestrator
 
-A research lead for deep-learning model and system optimization, written as **skills and files**.
-It decides what is worth investigating, turns that into one declarative experiment, dispatches
-execution to a cold subagent, verifies the numbers against the artifact, and records what it means —
-while running unattended for hours, with the human dropping in. 
+A research lead for deep-learning model and system optimization, written as Claude Code skills
+and agents. It turns an objective into falsifiable hypotheses and one declarative experiment at a
+time, has a cold executor run it, verifies the numbers against the artifacts and records what they
+mean, unattended for hours while the human drops in.
 
-No framework and no daemon. The state is Markdown, YAML and TSV in the project, and every run's
-record and files in [kiseki](https://github.com/JonnaMat/kiseki), which has to be installed
+No framework and no daemon: a project is a few Markdown, TOML and YAML files, and every run,
+its decision and every hypothesis is a record in [kiseki](https://github.com/JonnaMat/kiseki)
 (`kiseki` on `PATH`).
 
 ## Design rules
 
-1. **The human edits the instructions; the agent edits the experiment.** Skills are the thing you
-   iterate on. Everything machine-specific is configuration, never prose.
-2. **One experiment, one metric, one falsifiable threshold.** If you cannot say what result would
-   change your mind, it is not an experiment.
-3. **The executor runs commands; it does not invent them.** The commands live in the spec.
-4. **The artifact is the truth.** A `done` is a claim; the number is read from `kiseki.json`.
-5. **Flat and reversible.** One TSV per project is the log. For code experiments, keep = commit,
-   discard = revert. Nothing important lives only in a conversation.
+1. **The human edits the instructions; the agent edits the experiment.** Anything
+   machine-specific is configuration, not prose.
+2. **One experiment, one metric, one falsifiable threshold.**
+3. **The executor runs the spec's commands; it does not invent them.**
+4. **The artifact is the truth.** A number is read from `kiseki.json`, not from a report.
+5. **Reversible.** Keep = commit, discard = revert; nothing important lives only in a
+   conversation.
 
 ## Install
 
@@ -36,15 +35,9 @@ for a in executor verifier watcher; do
 done
 ```
 
-Then, in an agent session on the machine that will host the work:
-
-```
-Read skills/setup/SKILL.md and set this machine up.
-```
-
-It reads what it can from the machine, asks the rest, writes `env.toml` and `hooks.py` under
-`~/.config/research-orchestrator/` and proves the loop with a smoke test. Nothing else is
-installed.
+Then, in an agent session on the machine that will host the work: `Read skills/setup/SKILL.md
+and set this machine up.` It writes `env.toml` and `hooks.py` under
+`~/.config/research-orchestrator/` and proves the loop with a smoke test.
 
 ## First project
 
@@ -52,32 +45,9 @@ installed.
 cp -r templates/project ~/research/my-project
 mkdir -p ~/research/my-project/{reports,notes,state/decisions}
 $EDITOR ~/research/my-project/project.toml      # objective, metric, target
-# then write experiments/EXP-001.yaml using the example in skills/experiment/SKILL.md
-```
-
-Then start a session in the projects root and hand it the project:
-
-```bash
 cd ~/research && claude
 ```
 
 ```
 /research-orchestrator Project: my-project. Run the pre-flight, then keep going unattended.
-```
-
-## Layout
-
-```
-skills/
-  research-orchestrator/   the lead: prioritise, dispatch, verify, record, keep going unattended, report
-  experiment/              author one spec; the execution protocol; keep/discard
-  setup/                   read the machine, ask the rest -> env.toml, hooks.py, smoke test
-agents/                    executor, verifier, watcher (model chosen per role in env.toml)
-templates/project/         the only thing you copy: `cp -r templates/project ~/research/<name>`
-scripts/                   this machine's copy of config/scripts/, gitignored; runs use and fix it
-adapters/                  reference cards: known-good command lines per tool
-config/                    env.example.toml (the schema), rules.example.md (-> ~/research/rules.md),
-                           hooks.example.py (machine-specific steps),
-                           scripts/ (run.py runner, status.sh fleet table and --wait)
-docs/                      decisions.md: why, and what was rejected
 ```
