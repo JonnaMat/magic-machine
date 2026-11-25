@@ -40,6 +40,13 @@ def wait_for(condition, seconds: float = 30) -> None:
         time.sleep(0.1)
 
 
+def stage_of(runner: int) -> int | None:
+    """Return the pid of the runner's child, the stage's process group leader."""
+    children = Path(f"/proc/{runner}/task/{runner}/children")
+    found = children.read_text().split() if children.exists() else []
+    return int(found[0]) if found else None
+
+
 def group_gone(pgid: int) -> bool:
     try:
         os.killpg(pgid, 0)
@@ -83,15 +90,19 @@ def launch(tmp_path):
         directory = Path(started.stdout.strip())
         holder = claim / "holder"
         wait_for(lambda: holder.is_file() and "pid=" in holder.read_text())
-        pids.append(int(holder.read_text().split("pid=")[1].split()[0]))
+        runner = int(holder.read_text().split("pid=")[1].split()[0])
+        pids.append(runner)
         wait_for(lambda: "== stage work" in (directory / "run.log").read_text())
+        wait_for(lambda: stage_of(runner) is not None)
+        start.stages.append(stage_of(runner))
         time.sleep(1)  # let bash set its trap and start sleeping
         return directory
 
     start.claim = claim
     start.pids = pids
+    start.stages = []
     yield start
-    for pid in pids:
+    for pid in pids + start.stages:
         try:
             os.killpg(pid, signal.SIGKILL)
         except ProcessLookupError:
@@ -104,7 +115,8 @@ def test_stopped_runner_lets_the_stage_clean_up_first(launch, trap, stopper):
     directory = launch(f"trap '{trap}' EXIT; sleep 60")
     os.kill(launch.pids[0], stopper)
     wait_for(lambda: not launch.claim.exists())
-    # The claim is released only after the stage's EXIT trap ran.
+    # The claim is released only after the stage's group is gone and its EXIT trap ran.
+    assert group_gone(launch.stages[0])
     assert (directory / "marker").read_text() == "cleaned\n"
     record = json.loads((directory / "kiseki.json").read_text())
     assert record["status"] == "failed"

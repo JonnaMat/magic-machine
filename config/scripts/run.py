@@ -538,6 +538,12 @@ def stop_runner(run: Run, signum: int, _frame: Any) -> None:
         sys.exit(128 + signum)
 
 
+def ignore_stop_signals() -> None:
+    """Ignore SIGTERM and SIGINT while the run's end is recorded and the claim released."""
+    for each in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(each, signal.SIG_IGN)
+
+
 def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
     """Detach, execute the run, record how it ended and release the claim."""
     code: int | None
@@ -557,18 +563,20 @@ def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
         for each in (signal.SIGTERM, signal.SIGINT):
             signal.signal(each, functools.partial(stop_runner, run))
         code, reason = run.execute(versions)
+        ignore_stop_signals()
         state = "failed" if code else "ok"
     except Abandoned as rule:
+        ignore_stop_signals()
         state, code, level, reason = "abandoned", None, "warning", f"abandoned: {rule}"
         print(reason, flush=True)
     except SystemExit:
         code, reason = 128 + (run.stop_signal or signal.SIGTERM), "runner killed"
     except Exception as error:
+        ignore_stop_signals()
         run.start_section("error")
         traceback.print_exc()
         code, reason = 1, f"{type(error).__name__}: {error}"
-    for each in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(each, signal.SIG_IGN)
+    ignore_stop_signals()
     message = {
         "level": level,
         "text": reason,
