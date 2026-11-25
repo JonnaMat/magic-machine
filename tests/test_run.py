@@ -47,6 +47,20 @@ def stage_of(runner: int) -> int | None:
     return int(found[0]) if found else None
 
 
+def commands_in_group(pgid: int) -> list[str]:
+    """Return the command names of the processes in a process group."""
+    names = []
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            text = stat.read_text()
+        except OSError:
+            continue
+        name, rest = text[text.index("(") + 1:text.rindex(")")], text[text.rindex(")") + 2:]
+        if int(rest.split()[2]) == pgid:
+            names.append(name)
+    return names
+
+
 def group_gone(pgid: int) -> bool:
     try:
         os.killpg(pgid, 0)
@@ -77,11 +91,12 @@ def launch(tmp_path):
     claim = projects / ".state" / "resources" / "box"
     pids: list[int] = []
 
-    def start(stage: str) -> Path:
+    def start(stage: str, timeout: str | None = None) -> Path:
         spec = tmp_path / "EXP-001.yaml"
         spec.write_text(yaml.safe_dump({
             "id": "EXP-001", "project": "proj", "resource": "box",
             "stages": [{"name": "work", "run": stage}],
+            **({"timeout": timeout} if timeout else {}),
         }))
         started = subprocess.run(
             [sys.executable, str(RUN_PY), str(spec)],
@@ -95,7 +110,8 @@ def launch(tmp_path):
         wait_for(lambda: "== stage work" in (directory / "run.log").read_text())
         wait_for(lambda: stage_of(runner) is not None)
         start.stages.append(stage_of(runner))
-        time.sleep(1)  # let bash set its trap and start sleeping
+        # bash has set its trap once it runs sleep.
+        wait_for(lambda: "sleep" in commands_in_group(start.stages[-1]))
         return directory
 
     start.claim = claim
@@ -109,10 +125,11 @@ def launch(tmp_path):
             pass
 
 
+@pytest.mark.parametrize("timeout", [None, "5m"])
 @pytest.mark.parametrize("stopper", [signal.SIGTERM, signal.SIGINT])
 @pytest.mark.parametrize("trap", ["echo cleaned > marker", "sleep 2; echo cleaned > marker"])
-def test_stopped_runner_lets_the_stage_clean_up_first(launch, trap, stopper):
-    directory = launch(f"trap '{trap}' EXIT; sleep 60")
+def test_stopped_runner_lets_the_stage_clean_up_first(launch, trap, stopper, timeout):
+    directory = launch(f"trap '{trap}' EXIT; sleep 60", timeout)
     os.kill(launch.pids[0], stopper)
     wait_for(lambda: not launch.claim.exists())
     # The claim is released only after the stage's group is gone and its EXIT trap ran.

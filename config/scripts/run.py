@@ -346,20 +346,22 @@ class Run:
                     if watch:
                         self.poll_progress()
         finally:
-            self.stop(process)
+            self.stop(process, wrapped=bool(timeout))
 
-    def stop(self, process: subprocess.Popen[Any]) -> None:
+    def stop(self, process: subprocess.Popen[Any], wrapped: bool = False) -> None:
         """Stop a command's process group the way the runner was stopped (SIGTERM by default).
 
         The group gets STOP_GRACE_SECONDS to exit, so its EXIT traps can clean up, before it is
-        killed. A stop signal that arrives meanwhile is not handled again.
+        killed. A stop signal that arrives meanwhile is not handled again. A command wrapped in
+        `timeout` gets the signal through `timeout` alone, which passes it on to the group: a
+        second copy sent to the group directly can cut the command's EXIT trap short.
         """
         if process.poll() is not None:
             return
         self.stop_signal = self.stop_signal or signal.SIGTERM
         deadline = time.monotonic() + STOP_GRACE_SECONDS
         try:
-            os.killpg(process.pid, self.stop_signal)
+            (os.kill if wrapped else os.killpg)(process.pid, self.stop_signal)
             try:
                 process.wait(timeout=STOP_GRACE_SECONDS)
             except subprocess.TimeoutExpired:
@@ -368,7 +370,7 @@ class Run:
                 os.killpg(process.pid, 0)
                 time.sleep(0.2)
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass
         process.wait()
 
