@@ -59,6 +59,7 @@ ENV_KEYS = (
     "OMP_NUM_THREADS",
 )
 POLL_SECONDS = 60
+STOP_GRACE_SECONDS = 120
 SECONDS_PER_UNIT = {"s": 1, "m": 60, "h": 3600}
 RELATIONS: dict[str, Callable[[float, float], bool]] = {
     "<": operator.lt,
@@ -231,6 +232,7 @@ class Run:
     record: dict[str, Any] = dataclasses.field(init=False)
     next_poll: float = dataclasses.field(init=False, default=0.0)
     section: int = dataclasses.field(init=False, default=1)
+    stop_signal: int | None = dataclasses.field(init=False, default=None)
 
     def __post_init__(self) -> None:
         self.environment = dict(
@@ -344,8 +346,31 @@ class Run:
                     if watch:
                         self.poll_progress()
         finally:
-            if process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
+            self.stop(process)
+
+    def stop(self, process: subprocess.Popen[Any]) -> None:
+        """Stop a command's process group the way the runner was stopped (SIGTERM by default).
+
+        The group gets STOP_GRACE_SECONDS to exit, so its EXIT traps can clean up, before it is
+        killed. A stop signal that arrives meanwhile is not handled again.
+        """
+        if process.poll() is not None:
+            return
+        self.stop_signal = self.stop_signal or signal.SIGTERM
+        deadline = time.monotonic() + STOP_GRACE_SECONDS
+        try:
+            os.killpg(process.pid, self.stop_signal)
+            try:
+                process.wait(timeout=STOP_GRACE_SECONDS)
+            except subprocess.TimeoutExpired:
+                pass
+            while process.poll() is not None and time.monotonic() < deadline:
+                os.killpg(process.pid, 0)
+                time.sleep(0.2)
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
 
     def read_metrics(self, command: str) -> dict[str, float] | None:
         """Return the JSON object of numbers the metrics command prints, or None."""
@@ -360,8 +385,7 @@ class Run:
         try:
             output, _ = process.communicate()
         finally:
-            if process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
+            self.stop(process)
         try:
             parsed = json.loads(output)
         except ValueError:
@@ -507,6 +531,13 @@ def leave_launch_scope() -> str:
         return f"scope unchanged: {error}"
 
 
+def stop_runner(run: Run, signum: int, _frame: Any) -> None:
+    """Handle SIGTERM or SIGINT once: end the run; the running stage gets the same signal."""
+    if run.stop_signal is None:
+        run.stop_signal = signum
+        sys.exit(128 + signum)
+
+
 def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
     """Detach, execute the run, record how it ended and release the claim."""
     code: int | None
@@ -523,19 +554,21 @@ def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
         os.dup2(log, 1)
         os.dup2(log, 2)
         print(f"runner: {leave_launch_scope()}", flush=True)
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        for each in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(each, functools.partial(stop_runner, run))
         code, reason = run.execute(versions)
         state = "failed" if code else "ok"
     except Abandoned as rule:
         state, code, level, reason = "abandoned", None, "warning", f"abandoned: {rule}"
         print(reason, flush=True)
     except SystemExit:
-        code, reason = 143, "runner killed"
+        code, reason = 128 + (run.stop_signal or signal.SIGTERM), "runner killed"
     except Exception as error:
         run.start_section("error")
         traceback.print_exc()
         code, reason = 1, f"{type(error).__name__}: {error}"
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    for each in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(each, signal.SIG_IGN)
     message = {
         "level": level,
         "text": reason,
