@@ -39,6 +39,12 @@ Then, in an agent session on the machine that will host the work: `Read skills/s
 and set this machine up.` It writes `env.toml` and `hooks.py` under
 `~/.config/research-orchestrator/` and proves the loop with a smoke test.
 
+## Tests
+
+```bash
+python3 -m pytest tests    # needs pytest and PyYAML
+```
+
 ## First project
 
 ```bash
