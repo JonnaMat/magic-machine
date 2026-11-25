@@ -383,11 +383,10 @@ class Run:
             self.stop(process)
 
     def stop(self, process: subprocess.Popen[Any]) -> None:
-        """Stop a command's process group the way the runner was stopped (SIGTERM by default).
+        """SIGTERM a command's process group, then SIGKILL what is left after the grace.
 
         The group gets until STOP_GRACE_SECONDS after the runner's first stop to exit, so its EXIT
-        traps can clean up, before it is killed. A stop signal that arrives meanwhile is not
-        handled again.
+        traps can clean up. A stop signal that arrives meanwhile is not handled again.
         """
         if process.poll() is not None:
             return
@@ -395,7 +394,7 @@ class Run:
         self.stop_deadline = self.stop_deadline or time.monotonic() + STOP_GRACE_SECONDS
         deadline = self.stop_deadline
         try:
-            os.killpg(process.pid, self.stop_signal)
+            os.killpg(process.pid, signal.SIGTERM)
             try:
                 process.wait(timeout=max(0.0, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
@@ -549,8 +548,8 @@ def leave_launch_scope() -> str:
 
     A runner left in the scope of the shell that launched it (a tmux pane, an agent's app) is
     killed with that scope, setsid or not. The scope's stop timeout outlasts STOP_GRACE_SECONDS,
-    so a runner whose scope is stopped still records the run and releases the claim; systemd
-    signals the stage itself too, which can cut its EXIT trap short.
+    so a runner whose scope is stopped still records the run and releases the claim; the stage
+    then gets SIGTERM from systemd and again from the runner, which can cut its EXIT trap short.
     """
     cgroup = Path("/proc/self/cgroup")
     try:
@@ -577,7 +576,7 @@ def leave_launch_scope() -> str:
 
 
 def stop_runner(run: Run, signum: int, _frame: Any) -> None:
-    """Handle SIGTERM or SIGINT once: end the run; the running stage gets the same signal."""
+    """Handle SIGTERM or SIGINT once: end the run; the running stage gets SIGTERM."""
     if run.stop_signal is None:
         run.stop_signal = signum
         sys.exit(128 + signum)
