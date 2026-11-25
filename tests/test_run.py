@@ -182,3 +182,13 @@ def test_stage_timeout_stops_the_stage_and_fails_with_124(launch):
     record = json.loads((directory / "kiseki.json").read_text())
     assert record["status"] == "failed"
     assert [message["text"] for message in record["messages"]] == ["stage work: exit 124"]
+
+
+def test_a_metrics_command_is_killed_at_the_deadline(run_module, tmp_path):
+    owner = types.SimpleNamespace(directory=tmp_path, environment=dict(os.environ))
+    began = time.monotonic()
+    command = "echo $$ > pid; trap '' TERM; sleep 30; echo '{\"x\": 1}'"
+    assert run_module.Run.read_metrics(owner, command, began + 1) is None
+    assert time.monotonic() - began < 5
+    wait_for(lambda: group_gone(int((tmp_path / "pid").read_text())), 5)
+    assert run_module.Run.read_metrics(owner, "echo '{\"x\": 1}'", time.monotonic() + 5) == {"x": 1}

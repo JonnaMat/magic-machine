@@ -212,6 +212,22 @@ def name_next_attempt(project: str, experiment: str) -> str:
     return f"a{max(numbers, default=0) + 1:02d}"
 
 
+def kill_group(process: subprocess.Popen[Any]) -> None:
+    """SIGKILL a command's process group and wait, up to 10 s, until it is gone."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    deadline = time.monotonic() + 10
+    try:
+        process.wait(timeout=10)
+        while time.monotonic() < deadline:
+            os.killpg(process.pid, 0)
+            time.sleep(0.1)
+    except (subprocess.TimeoutExpired, ProcessLookupError, PermissionError):
+        pass
+
+
 class Abandoned(Exception):
     """A rule under the spec's `progress.abandon_if` matched."""
 
@@ -285,14 +301,17 @@ class Run:
         temporary.write_text(json.dumps(self.record, indent=2) + "\n")
         temporary.replace(self.directory / "kiseki.json")
 
-    def poll_progress(self) -> None:
-        """Record what the progress command prints; raise Abandoned when a rule matches."""
+    def poll_progress(self, deadline: float = math.inf) -> None:
+        """Record what the progress command prints; raise Abandoned when a rule matches.
+
+        The progress command is killed if it still runs at the stage's deadline.
+        """
         progress = self.spec.get("progress")
         if not progress or time.monotonic() < self.next_poll:
             return
         every = float(progress["every"][:-1]) * SECONDS_PER_UNIT[progress["every"][-1]]
         self.next_poll = time.monotonic() + every
-        measured = self.read_metrics(progress["run"])
+        measured = self.read_metrics(progress["run"], deadline)
         if measured is None:
             return
         with (self.directory / "progress.jsonl").open("a") as stream:
@@ -359,7 +378,7 @@ class Run:
                     return process.wait(timeout=min(POLL_SECONDS, left))
                 except subprocess.TimeoutExpired:
                     if watch and time.monotonic() < deadline:
-                        self.poll_progress()
+                        self.poll_progress(deadline)
         finally:
             self.stop(process)
 
@@ -384,13 +403,15 @@ class Run:
             while process.poll() is not None and time.monotonic() < deadline:
                 os.killpg(process.pid, 0)
                 time.sleep(0.2)
-            os.killpg(process.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
-        process.wait()
+        kill_group(process)
 
-    def read_metrics(self, command: str) -> dict[str, float] | None:
-        """Return the JSON object of numbers the metrics command prints, or None."""
+    def read_metrics(self, command: str, deadline: float = math.inf) -> dict[str, float] | None:
+        """Return the JSON object of numbers the metrics command prints, or None.
+
+        A command still running at the deadline (time.monotonic) is killed and gives None.
+        """
         process = subprocess.Popen(
             ["bash", "-c", command],
             cwd=self.directory,
@@ -399,10 +420,14 @@ class Run:
             text=True,
             start_new_session=True,
         )
+        left = None if deadline == math.inf else max(0.0, deadline - time.monotonic())
         try:
-            output, _ = process.communicate()
+            output, _ = process.communicate(timeout=left)
+        except subprocess.TimeoutExpired:
+            return None
         finally:
-            self.stop(process)
+            if process.poll() is None:
+                kill_group(process)
         try:
             parsed = json.loads(output)
         except ValueError:
