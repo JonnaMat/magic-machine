@@ -192,3 +192,19 @@ def test_a_metrics_command_is_killed_at_the_deadline(run_module, tmp_path):
     assert time.monotonic() - began < 5
     wait_for(lambda: group_gone(int((tmp_path / "pid").read_text())), 5)
     assert run_module.Run.read_metrics(owner, "echo '{\"x\": 1}'", time.monotonic() + 5) == {"x": 1}
+
+
+@pytest.mark.parametrize(("stage", "code", "seconds"), [
+    ("sleep 60", 124, 6),  # timed out on time although the progress command hangs
+    ("sleep 2.5; exit 3", 3, 6),  # ended in time while a progress poll ran past the deadline
+])
+def test_stage_timeout_holds_during_a_hung_progress_command(run_module, monkeypatch, tmp_path,
+                                                            stage, code, seconds):
+    monkeypatch.setattr(run_module, "POLL_SECONDS", 1)
+    (tmp_path / "kiseki.json").write_text("{}")
+    spec = {"id": "EXP-001", "resource": "box", "stages": [],
+            "progress": {"every": "1s", "run": "sleep 100"}}
+    run = run_module.Run(spec, "a01", tmp_path, tmp_path, False)
+    began = time.monotonic()
+    assert run.run_command(stage, "4s", watch=True) == code
+    assert time.monotonic() - began < seconds

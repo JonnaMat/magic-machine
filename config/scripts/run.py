@@ -371,11 +371,11 @@ class Run:
         try:
             while True:
                 left = deadline - time.monotonic()
-                if left <= 0:
+                if left <= 0 and process.poll() is None:
                     self.stop(process)
                     return 124
                 try:
-                    return process.wait(timeout=min(POLL_SECONDS, left))
+                    return process.wait(timeout=min(POLL_SECONDS, max(0.0, left)))
                 except subprocess.TimeoutExpired:
                     if watch and time.monotonic() < deadline:
                         self.poll_progress(deadline)
