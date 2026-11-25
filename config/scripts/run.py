@@ -508,7 +508,8 @@ def leave_launch_scope() -> str:
     """Move this process into a systemd user scope of its own; return what happened.
 
     A runner left in the scope of the shell that launched it (a tmux pane, an agent's app) is
-    killed with that scope, setsid or not.
+    killed with that scope, setsid or not. Stopping the scope leaves the runner time to stop
+    its stage and record the run before systemd kills what is left.
     """
     cgroup = Path("/proc/self/cgroup")
     try:
@@ -518,8 +519,9 @@ def leave_launch_scope() -> str:
         moved = subprocess.run(
             ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
              "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))",
-             unit, "fail", "2", "PIDs", "au", "1", str(os.getpid()),
-             "CollectMode", "s", "inactive-or-failed", "0"],
+             unit, "fail", "3", "PIDs", "au", "1", str(os.getpid()),
+             "CollectMode", "s", "inactive-or-failed",
+             "TimeoutStopUSec", "t", str((STOP_GRACE_SECONDS + 60) * 1_000_000), "0"],
             capture_output=True, text=True, check=False, timeout=30,
         )
         if moved.returncode:
