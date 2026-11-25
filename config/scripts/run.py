@@ -59,6 +59,7 @@ ENV_KEYS = (
     "OMP_NUM_THREADS",
 )
 POLL_SECONDS = 60
+STOP_GRACE_SECONDS = 120
 SECONDS_PER_UNIT = {"s": 1, "m": 60, "h": 3600}
 RELATIONS: dict[str, Callable[[float, float], bool]] = {
     "<": operator.lt,
@@ -211,6 +212,22 @@ def name_next_attempt(project: str, experiment: str) -> str:
     return f"a{max(numbers, default=0) + 1:02d}"
 
 
+def kill_group(process: subprocess.Popen[Any]) -> None:
+    """SIGKILL a command's process group and wait, up to 10 s, until it is gone."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    deadline = time.monotonic() + 10
+    try:
+        process.wait(timeout=10)
+        while time.monotonic() < deadline:
+            os.killpg(process.pid, 0)
+            time.sleep(0.1)
+    except (subprocess.TimeoutExpired, ProcessLookupError, PermissionError):
+        pass
+
+
 class Abandoned(Exception):
     """A rule under the spec's `progress.abandon_if` matched."""
 
@@ -231,6 +248,8 @@ class Run:
     record: dict[str, Any] = dataclasses.field(init=False)
     next_poll: float = dataclasses.field(init=False, default=0.0)
     section: int = dataclasses.field(init=False, default=1)
+    stop_signal: int | None = dataclasses.field(init=False, default=None)
+    stop_deadline: float | None = dataclasses.field(init=False, default=None)
 
     def __post_init__(self) -> None:
         self.environment = dict(
@@ -282,14 +301,17 @@ class Run:
         temporary.write_text(json.dumps(self.record, indent=2) + "\n")
         temporary.replace(self.directory / "kiseki.json")
 
-    def poll_progress(self) -> None:
-        """Record what the progress command prints; raise Abandoned when a rule matches."""
+    def poll_progress(self, deadline: float = math.inf) -> None:
+        """Record what the progress command prints; raise Abandoned when a rule matches.
+
+        The progress command is killed if it still runs at the stage's deadline.
+        """
         progress = self.spec.get("progress")
         if not progress or time.monotonic() < self.next_poll:
             return
         every = float(progress["every"][:-1]) * SECONDS_PER_UNIT[progress["every"][-1]]
         self.next_poll = time.monotonic() + every
-        measured = self.read_metrics(progress["run"])
+        measured = self.read_metrics(progress["run"], deadline)
         if measured is None:
             return
         with (self.directory / "progress.jsonl").open("a") as stream:
@@ -329,26 +351,67 @@ class Run:
             self.tracing.wait(POLL_SECONDS)
 
     def run_command(self, command: str, timeout: str | None, watch: bool = False) -> int:
-        """Run a command in the run directory and return its exit code, 124 when it timed out."""
-        argv = ["bash", "-c", command]
+        """Run a command in the run directory and return its exit code, 124 when it timed out.
+
+        The timeout reads like coreutils timeout's (45m, 1.5h, 600; 0 for none); when it runs out
+        the command is stopped as if the runner had been sent SIGTERM.
+        """
+        limit = math.inf
         if timeout:
-            argv = ["timeout", str(timeout), *argv]
+            duration = re.fullmatch(r"\s*(\d+\.?\d*|\.\d+)([smhd]?)\s*", str(timeout))
+            if not duration:
+                print(f"run.py: invalid timeout {timeout!r}", flush=True)
+                return 125
+            limit = float(duration[1]) * {"": 1, "d": 86400, **SECONDS_PER_UNIT}[duration[2]]
+        deadline = time.monotonic() + (limit or math.inf)
         process = subprocess.Popen(
-            argv, cwd=self.directory, env=self.environment, start_new_session=True
+            ["bash", "-c", command], cwd=self.directory, env=self.environment,
+            start_new_session=True,
         )
         try:
             while True:
+                left = deadline - time.monotonic()
+                if left <= 0 and process.poll() is None:
+                    self.stop(process)
+                    return 124
                 try:
-                    return process.wait(timeout=POLL_SECONDS)
+                    return process.wait(timeout=min(POLL_SECONDS, max(0.0, left)))
                 except subprocess.TimeoutExpired:
-                    if watch:
-                        self.poll_progress()
+                    if watch and time.monotonic() < deadline:
+                        self.poll_progress(deadline)
         finally:
-            if process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
+            self.stop(process)
 
-    def read_metrics(self, command: str) -> dict[str, float] | None:
-        """Return the JSON object of numbers the metrics command prints, or None."""
+    def stop(self, process: subprocess.Popen[Any]) -> None:
+        """Stop a command's process group the way the runner was stopped (SIGTERM by default).
+
+        The group gets until STOP_GRACE_SECONDS after the runner's first stop to exit, so its EXIT
+        traps can clean up, before it is killed. A stop signal that arrives meanwhile is not
+        handled again.
+        """
+        if process.poll() is not None:
+            return
+        self.stop_signal = self.stop_signal or signal.SIGTERM
+        self.stop_deadline = self.stop_deadline or time.monotonic() + STOP_GRACE_SECONDS
+        deadline = self.stop_deadline
+        try:
+            os.killpg(process.pid, self.stop_signal)
+            try:
+                process.wait(timeout=max(0.0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                pass
+            while process.poll() is not None and time.monotonic() < deadline:
+                os.killpg(process.pid, 0)
+                time.sleep(0.2)
+        except (ProcessLookupError, PermissionError):
+            pass
+        kill_group(process)
+
+    def read_metrics(self, command: str, deadline: float = math.inf) -> dict[str, float] | None:
+        """Return the JSON object of numbers the metrics command prints, or None.
+
+        A command still running at the deadline (time.monotonic) is killed and gives None.
+        """
         process = subprocess.Popen(
             ["bash", "-c", command],
             cwd=self.directory,
@@ -357,11 +420,14 @@ class Run:
             text=True,
             start_new_session=True,
         )
+        left = None if deadline == math.inf else max(0.0, deadline - time.monotonic())
         try:
-            output, _ = process.communicate()
+            output, _ = process.communicate(timeout=left)
+        except subprocess.TimeoutExpired:
+            return None
         finally:
             if process.poll() is None:
-                os.killpg(process.pid, signal.SIGTERM)
+                kill_group(process)
         try:
             parsed = json.loads(output)
         except ValueError:
@@ -482,7 +548,9 @@ def leave_launch_scope() -> str:
     """Move this process into a systemd user scope of its own; return what happened.
 
     A runner left in the scope of the shell that launched it (a tmux pane, an agent's app) is
-    killed with that scope, setsid or not.
+    killed with that scope, setsid or not. The scope's stop timeout outlasts STOP_GRACE_SECONDS,
+    so a runner whose scope is stopped still records the run and releases the claim; systemd
+    signals the stage itself too, which can cut its EXIT trap short.
     """
     cgroup = Path("/proc/self/cgroup")
     try:
@@ -492,8 +560,9 @@ def leave_launch_scope() -> str:
         moved = subprocess.run(
             ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
              "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))",
-             unit, "fail", "2", "PIDs", "au", "1", str(os.getpid()),
-             "CollectMode", "s", "inactive-or-failed", "0"],
+             unit, "fail", "3", "PIDs", "au", "1", str(os.getpid()),
+             "CollectMode", "s", "inactive-or-failed",
+             "TimeoutStopUSec", "t", str((STOP_GRACE_SECONDS + 60) * 1_000_000), "0"],
             capture_output=True, text=True, check=False, timeout=30,
         )
         if moved.returncode:
@@ -505,6 +574,19 @@ def leave_launch_scope() -> str:
         return f"scope unchanged: {unit} started but the process was not moved within 5 s"
     except (OSError, subprocess.TimeoutExpired) as error:
         return f"scope unchanged: {error}"
+
+
+def stop_runner(run: Run, signum: int, _frame: Any) -> None:
+    """Handle SIGTERM or SIGINT once: end the run; the running stage gets the same signal."""
+    if run.stop_signal is None:
+        run.stop_signal = signum
+        sys.exit(128 + signum)
+
+
+def ignore_stop_signals() -> None:
+    """Ignore SIGTERM and SIGINT while the run's end is recorded and the claim released."""
+    for each in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(each, signal.SIG_IGN)
 
 
 def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
@@ -523,19 +605,23 @@ def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
         os.dup2(log, 1)
         os.dup2(log, 2)
         print(f"runner: {leave_launch_scope()}", flush=True)
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        for each in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(each, functools.partial(stop_runner, run))
         code, reason = run.execute(versions)
+        ignore_stop_signals()
         state = "failed" if code else "ok"
     except Abandoned as rule:
+        ignore_stop_signals()
         state, code, level, reason = "abandoned", None, "warning", f"abandoned: {rule}"
         print(reason, flush=True)
     except SystemExit:
-        code, reason = 143, "runner killed"
+        code, reason = 128 + (run.stop_signal or signal.SIGTERM), "runner killed"
     except Exception as error:
+        ignore_stop_signals()
         run.start_section("error")
         traceback.print_exc()
         code, reason = 1, f"{type(error).__name__}: {error}"
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    ignore_stop_signals()
     message = {
         "level": level,
         "text": reason,
