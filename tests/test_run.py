@@ -158,7 +158,7 @@ def run_module(monkeypatch):
 def test_stop_kills_the_group_after_the_grace(run_module, command):
     process = subprocess.Popen(["bash", "-c", command], start_new_session=True)
     time.sleep(0.5)
-    owner = types.SimpleNamespace(stop_signal=None)
+    owner = types.SimpleNamespace(stop_signal=None, stop_deadline=None)
     began = time.monotonic()
     run_module.Run.stop(owner, process)
     assert time.monotonic() - began < 10
@@ -170,6 +170,15 @@ def test_stop_kills_the_group_after_the_grace(run_module, command):
 def test_stop_leaves_a_finished_command_alone(run_module):
     process = subprocess.Popen(["true"], start_new_session=True)
     process.wait()
-    owner = types.SimpleNamespace(stop_signal=None)
+    owner = types.SimpleNamespace(stop_signal=None, stop_deadline=None)
     run_module.Run.stop(owner, process)
     assert owner.stop_signal is None
+
+
+def test_stage_timeout_stops_the_stage_and_fails_with_124(launch):
+    directory = launch("trap 'echo cleaned > marker' EXIT; sleep 60", "3s")
+    wait_for(lambda: not launch.claim.exists())
+    assert (directory / "marker").read_text() == "cleaned\n"
+    record = json.loads((directory / "kiseki.json").read_text())
+    assert record["status"] == "failed"
+    assert [message["text"] for message in record["messages"]] == ["stage work: exit 124"]

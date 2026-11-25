@@ -233,6 +233,7 @@ class Run:
     next_poll: float = dataclasses.field(init=False, default=0.0)
     section: int = dataclasses.field(init=False, default=1)
     stop_signal: int | None = dataclasses.field(init=False, default=None)
+    stop_deadline: float | None = dataclasses.field(init=False, default=None)
 
     def __post_init__(self) -> None:
         self.environment = dict(
@@ -331,39 +332,53 @@ class Run:
             self.tracing.wait(POLL_SECONDS)
 
     def run_command(self, command: str, timeout: str | None, watch: bool = False) -> int:
-        """Run a command in the run directory and return its exit code, 124 when it timed out."""
-        argv = ["bash", "-c", command]
+        """Run a command in the run directory and return its exit code, 124 when it timed out.
+
+        The timeout reads like coreutils timeout's (45m, 1.5h, 600; 0 for none); when it runs out
+        the command is stopped as if the runner had been sent SIGTERM.
+        """
+        limit = math.inf
         if timeout:
-            argv = ["timeout", str(timeout), *argv]
+            duration = re.fullmatch(r"\s*(\d+\.?\d*|\.\d+)([smhd]?)\s*", str(timeout))
+            if not duration:
+                print(f"run.py: invalid timeout {timeout!r}", flush=True)
+                return 125
+            limit = float(duration[1]) * {"": 1, "d": 86400, **SECONDS_PER_UNIT}[duration[2]]
+        deadline = time.monotonic() + (limit or math.inf)
         process = subprocess.Popen(
-            argv, cwd=self.directory, env=self.environment, start_new_session=True
+            ["bash", "-c", command], cwd=self.directory, env=self.environment,
+            start_new_session=True,
         )
         try:
             while True:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    self.stop(process)
+                    return 124
                 try:
-                    return process.wait(timeout=POLL_SECONDS)
+                    return process.wait(timeout=min(POLL_SECONDS, left))
                 except subprocess.TimeoutExpired:
-                    if watch:
+                    if watch and time.monotonic() < deadline:
                         self.poll_progress()
         finally:
-            self.stop(process, wrapped=bool(timeout))
+            self.stop(process)
 
-    def stop(self, process: subprocess.Popen[Any], wrapped: bool = False) -> None:
+    def stop(self, process: subprocess.Popen[Any]) -> None:
         """Stop a command's process group the way the runner was stopped (SIGTERM by default).
 
-        The group gets STOP_GRACE_SECONDS to exit, so its EXIT traps can clean up, before it is
-        killed. A stop signal that arrives meanwhile is not handled again. A command wrapped in
-        `timeout` gets the signal through `timeout` alone, which passes it on to the group: a
-        second copy sent to the group directly can cut the command's EXIT trap short.
+        The group gets until STOP_GRACE_SECONDS after the runner's first stop to exit, so its EXIT
+        traps can clean up, before it is killed. A stop signal that arrives meanwhile is not
+        handled again.
         """
         if process.poll() is not None:
             return
         self.stop_signal = self.stop_signal or signal.SIGTERM
-        deadline = time.monotonic() + STOP_GRACE_SECONDS
+        self.stop_deadline = self.stop_deadline or time.monotonic() + STOP_GRACE_SECONDS
+        deadline = self.stop_deadline
         try:
-            (os.kill if wrapped else os.killpg)(process.pid, self.stop_signal)
+            os.killpg(process.pid, self.stop_signal)
             try:
-                process.wait(timeout=STOP_GRACE_SECONDS)
+                process.wait(timeout=max(0.0, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
                 pass
             while process.poll() is not None and time.monotonic() < deadline:
@@ -508,8 +523,9 @@ def leave_launch_scope() -> str:
     """Move this process into a systemd user scope of its own; return what happened.
 
     A runner left in the scope of the shell that launched it (a tmux pane, an agent's app) is
-    killed with that scope, setsid or not. Stopping the scope leaves the runner time to stop
-    its stage and record the run before systemd kills what is left.
+    killed with that scope, setsid or not. The scope's stop timeout outlasts STOP_GRACE_SECONDS,
+    so a runner whose scope is stopped still records the run and releases the claim; systemd
+    signals the stage itself too, which can cut its EXIT trap short.
     """
     cgroup = Path("/proc/self/cgroup")
     try:
