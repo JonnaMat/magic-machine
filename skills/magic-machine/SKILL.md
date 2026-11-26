@@ -144,23 +144,23 @@ its `expect`, or says in its question why it differs. kiseki lists hypotheses la
 `verdict` (in `kiseki.json`) is `open`, `testing`, `supported`, `refuted`, `abandoned` or
 `upstream` (below); change it together with the Status line, except that a later run leaves
 `upstream` in place and changes `verdict_before_upstream` instead. The record's `status` stays
-`ok`. The runs that tested
-it are its `tested by` links (each spec names `hypothesis: H-003`), so there is no evidence table
-to keep; filtering kiseki on the params `project` and `hypothesis` lists the hypothesis, its
-specs and its runs (ids restart per project).
+`ok`. The runs that tested it are its `tested by` links (each spec names `hypothesis: H-003`), so
+there is no evidence table to keep; filtering kiseki on the params `project` and `hypothesis`
+lists the hypothesis, its specs and its runs (ids restart per project).
 
 Params in `kiseki.json` also record where a hypothesis's change went. When a supported
 hypothesis's change is pushed as a branch, add `branch` (its URL), `branch_repo`, `branch_name`
 and `branch_head` (the full sha pushed). When it, or a colleague's change with a similar idea, is
 merged upstream (whatever the hypothesis's verdict), set `verdict` to `upstream`, keep the
 verdict it had in the param `verdict_before_upstream` (e.g. `supported`, `open` or `abandoned`)
-and add the merged pull request to the Status line. Also add `upstream` to `tags` and the params
-`upstream` (`merged-own` for the human's pull request, `merged-similar` for a colleague's),
-`upstream_pr` (the merged pull request's URL), `upstream_commit` (its short sha upstream),
-`upstream_merged` (YYYY-MM-DD) and, if only part of it landed or something else is worth saying,
-`upstream_note` (e.g. `partial: only X merged`). A hypothesis whose pull request is still open
-keeps its verdict: name the open pull request on its Status line, check it again when you wake
-up, and make all of these changes once it merges.
+and add the merged pull request to the Status line. Also add the params `upstream` (`merged-own`
+for the human's pull request, `merged-similar` for a colleague's), `upstream_pr` (the merged pull
+request's URL), `upstream_commit` (its short sha upstream), `upstream_merged` (YYYY-MM-DD) and,
+if only part of it landed or something else is worth saying, `upstream_note` (e.g.
+`partial: only X merged`). Filtering kiseki on `kind=hypothesis` and `param.verdict=upstream`
+lists the merged hypotheses. A hypothesis whose pull request is still open keeps its verdict:
+name the open pull request on its Status line, check it again when you wake up, and make all of
+these changes once it merges.
 
 ## The loop
 
