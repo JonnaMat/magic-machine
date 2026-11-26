@@ -279,7 +279,8 @@ settles both, so record the pending run again then. An `abandoned` run is `disca
 `kind=`.
 
 Then one entry in `findings.md`, labelled (`FACT` / `OBSERVATION` / `INTERPRETATION` / `HYPOTHESIS`),
-with the run id. Update the hypothesis: its Status line and `params.verdict`.
+with the run id. Update the hypothesis: its Status line and `params.verdict` (if that is `upstream`,
+leave it and update `params.verdict_before_upstream`).
 
 ## Keep / discard / crash
 
