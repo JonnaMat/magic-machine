@@ -22,10 +22,10 @@ params = {"project": project, "experiment": experiment}
 links = []
 if hypothesis != "-":
     params["hypothesis"] = hypothesis
-    tested = {"tool": "research-orchestrator", "kind": "hypothesis",
+    tested = {"tool": "magic-machine", "kind": "hypothesis",
               "param.project": project, "param.hypothesis": hypothesis}
     links.append({"rel": "tests", "to": tested})
-started = subprocess.run(["kiseki", "start", "research-orchestrator", f"{project}_{experiment}"],
+started = subprocess.run(["kiseki", "start", "magic-machine", f"{project}_{experiment}"],
                          capture_output=True, text=True, check=True)
 directory = pathlib.Path(started.stdout.split()[-1])
 record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
@@ -159,16 +159,16 @@ What the runner does, in order:
 1. Claims the resource (`mkdir <projects>/.state/resources/<resource>`, atomic), then asks
    `hooks.py` (next to `env.toml`) what else is using it and which versions it runs. A resource
    is any name `hooks.py` answers for; the runner does not read `[resources]` in `env.toml`.
-2. Creates the run in kiseki: `kiseki start research-orchestrator <name>` prints its directory
+2. Creates the run in kiseki: `kiseki start magic-machine <name>` prints its directory
    (`$RUN`), named `<project>_<EXP>_<attempt>_<stamp>`. Copies `run.py`, `hooks.py` and the spec
    into its `runner/` as they were at launch and writes `kiseki.json` there, status `running`.
    kiseki reads that file again whenever runs are listed, so the record in kiseki is the
    run's state from launch on, and the only progress signal anyone else can see (every field:
-   `kiseki schema research-orchestrator`):
+   `kiseki schema magic-machine`):
 
 ```json
 {
-  "schema": 1, "tool": "research-orchestrator", "kind": "experiment", "name": "EXP-001 a01",
+  "schema": 1, "tool": "magic-machine", "kind": "experiment", "name": "EXP-001 a01",
   "build": "my-project-EXP-001",
   "status": "running", "started": "2026-11-16T03:12:10+01:00", "ended": null,
   "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",

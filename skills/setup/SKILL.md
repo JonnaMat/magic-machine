@@ -72,7 +72,7 @@ what is left:
 
 ## 2. Write the config
 
-Target: `~/.config/research-orchestrator/env.toml` (honour `$RO_ENV` if set). Only on a first run,
+Target: `~/.config/magic-machine/env.toml` (honour `$MM_ENV` if set). Only on a first run,
 once the human has confirmed the draft: copy `config/env.example.toml` and delete everything that
 is not true for this machine — the file is the schema, so there is no example here to drift from
 it.
@@ -106,7 +106,7 @@ Run these and paste the real output into the summary:
 for h in <every ssh host>; do
   ssh -o BatchMode=yes -o ConnectTimeout=5 "$h" 'hostname; uname -sr' || echo "FAIL $h"
 done
-cd ~/.config/research-orchestrator && python3 - <<'PY'      # both hooks, every resource
+cd ~/.config/magic-machine && python3 - <<'PY'      # both hooks, every resource
 import yaml, hooks                                          # run.py needs PyYAML
 for resource in [<every resource>]:
     print(resource, hooks.list_resource_users(resource), hooks.probe_resource(resource))

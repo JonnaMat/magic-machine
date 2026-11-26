@@ -37,7 +37,7 @@ done
 
 Then, in an agent session on the machine that will host the work: `Read skills/setup/SKILL.md
 and set this machine up.` It writes `env.toml` and `hooks.py` under
-`~/.config/research-orchestrator/` and proves the loop with a smoke test.
+`~/.config/magic-machine/` and proves the loop with a smoke test.
 
 ## First project
 

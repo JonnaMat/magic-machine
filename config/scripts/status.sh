@@ -10,12 +10,12 @@
 # spec (a check with role guard that does not hold), `done(R)` shared its resource with another
 # user during the stages (a resource check that does not hold).
 #
-# Runs come from kiseki (`kiseki ls tool=research-orchestrator kind=experiment`); projects and
-# claims from $RO_PROJECTS (default ~/research). Needs python3 and kiseki on PATH.
+# Runs come from kiseki (`kiseki ls tool=magic-machine kind=experiment`); projects and
+# claims from $MM_PROJECTS (default ~/research). Needs python3 and kiseki on PATH.
 
 set -eu
 
-PROJECTS="${RO_PROJECTS:-$HOME/research}"
+PROJECTS="${MM_PROJECTS:-$HOME/research}"
 
 if [ "${1:-}" = "--wait" ]; then
     shift
@@ -142,7 +142,7 @@ names = {os.path.basename(p["dir"]): p["name"] for p in projects}
 # a runner holds its resource's claim until it has written the final state
 holders = {c["resource"]: c["fields"].get("run") for c in claims if not c["pid_dead"]}
 listed = subprocess.run(
-    ["kiseki", "ls", "tool=research-orchestrator", "kind=experiment", "--json",
+    ["kiseki", "ls", "tool=magic-machine", "kind=experiment", "--json",
      "--limit", "1000000"],
     stdout=subprocess.PIPE, text=True, check=True)
 for row in json.loads(listed.stdout):
