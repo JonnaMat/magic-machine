@@ -44,7 +44,7 @@ change you propose and where you hit it (run id, file).
 ## Read first
 
 ```
-~/.config/research-orchestrator/env.toml   # hosts, resources, paths, budgets, model roles, and
+~/.config/magic-machine/env.toml           # hosts, resources, paths, budgets, model roles, and
                                            # the references of every project
 ~/research/rules.md                        # the human's rules for every project: what makes a
                                            # run invalid, how to order the work (prefer), and
@@ -59,10 +59,10 @@ change you propose and where you hit it (run id, file).
 
 then the fleet (`scripts/status.sh`; paths are relative to this repo, `env.toml` `paths.repo`)
 and what has been tried: every experiment run of the project in kiseki (tool
-`research-orchestrator`, kind `experiment`, tag `<project>`), as JSON and without a row limit,
+`magic-machine`, kind `experiment`, tag `<project>`), as JSON and without a row limit,
 and its specs (kind `spec`): a spec without `attempts` has not run yet.
 `kiseki --help` and `kiseki <command> --help` say how; read them once per session rather than
-trusting a command line remembered from elsewhere. `kiseki schema research-orchestrator` lists
+trusting a command line remembered from elsewhere. `kiseki schema magic-machine` lists
 every field of this tool's records (kinds, params such as `decision`, `verdict` and
 `prediction`, checks, links): the contract every record you write meets.
 
@@ -101,7 +101,7 @@ dir=$(python3 - <project> H-003 \
 import json, pathlib, subprocess, sys
 project, hypothesis, prediction, *title = sys.argv[1:]
 prediction = json.loads(prediction)  # checked before anything is created
-started = subprocess.run(["kiseki", "start", "research-orchestrator", f"{project}_{hypothesis}"],
+started = subprocess.run(["kiseki", "start", "magic-machine", f"{project}_{hypothesis}"],
                          capture_output=True, text=True, check=True)
 directory = pathlib.Path(started.stdout.split()[-1])
 record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
@@ -513,11 +513,11 @@ project, *attempts = sys.argv[1:]
 pairs = [attempt.split(":") for attempt in attempts]  # checked before anything is created
 assert all(len(pair) == 2 for pair in pairs), "attempts are EXP-007:a01"
 stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H-%MZ")
-started = subprocess.run(["kiseki", "start", "research-orchestrator", f"{project}_report_{stamp}"],
+started = subprocess.run(["kiseki", "start", "magic-machine", f"{project}_report_{stamp}"],
                          capture_output=True, text=True, check=True)
 directory = pathlib.Path(started.stdout.split()[-1])
 record = json.loads((directory / "kiseki.json").read_text())  # keeps kiseki's `started`
-links = [{"rel": "reports", "to": {"tool": "research-orchestrator", "kind": "experiment",
+links = [{"rel": "reports", "to": {"tool": "magic-machine", "kind": "experiment",
                                    "param.project": project, "param.experiment": experiment,
                                    "param.attempt": attempt}} for experiment, attempt in pairs]
 record |= {"kind": "report", "status": "ok", "name": f"{project} — report {stamp}",

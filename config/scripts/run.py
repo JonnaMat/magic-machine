@@ -43,11 +43,11 @@ from typing import Any, Callable
 
 import yaml
 
-ENV = Path(os.environ.get("RO_ENV") or "~/.config/research-orchestrator/env.toml")
+ENV = Path(os.environ.get("MM_ENV") or "~/.config/magic-machine/env.toml")
 HOOKS = ENV.expanduser().with_name("hooks.py")
 LOG = "run.log"
 SMOKE_TIMEOUT = "5m"
-TOOL = "research-orchestrator"
+TOOL = "magic-machine"
 ENV_KEYS = (
     "CUDA_VISIBLE_DEVICES",
     "CUDA_HOME",
@@ -644,7 +644,7 @@ def main() -> int:
     spec_path = args.spec.expanduser().resolve()
     spec = yaml.safe_load(spec_path.read_text())
     resource = spec["resource"]
-    projects = Path(os.environ.get("RO_PROJECTS") or "~/research").expanduser()
+    projects = Path(os.environ.get("MM_PROJECTS") or "~/research").expanduser()
     project = projects / spec.get("project", "")
     if not spec.get("project") or not project.is_dir():
         parser.error(f"the spec's project {spec.get('project')!r} is no directory in {projects}")
