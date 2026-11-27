@@ -1,30 +1,36 @@
-# magic-machine
+<div align="center">
 
-A research lead for deep-learning model and system optimization, written as Claude Code skills
-and agents. It turns an objective into falsifiable hypotheses and one declarative experiment at a
-time, has a cold executor run it, verifies the numbers against the artifacts and records what they
-mean, unattended for hours while the human drops in.
+# magic-machine ✨
 
-No framework and no daemon: a project is a few Markdown, TOML and YAML files, and every run,
-its decision and every hypothesis is a record in [kiseki](https://github.com/JonnaMat/kiseki)
-(`kiseki` on `PATH`).
+**An autonomous hypothesis-driven research system for deep learning model and system optimization.**
 
-## Design rules
+![Claude Code](https://img.shields.io/badge/Built%20for-Claude%20Code-D97757)
+![Workflow](https://img.shields.io/badge/Research%20loop-hypothesis%20%E2%86%92%20experiment%20%E2%86%92%20evidence-7c3aed)
 
-1. **The human edits the instructions; the agent edits the experiment.** Anything
-   machine-specific is configuration, not prose.
-2. **One experiment, one metric, one falsifiable threshold.**
-3. **The executor runs the spec's commands; it does not invent them.**
-4. **The artifact is the truth.** A number is read from `kiseki.json`, not from a report.
-5. **Reversible.** Keep = commit, discard = revert; nothing important lives only in a
-   conversation.
+</div>
 
-## Install
+**magic-machine** is a research lead for empirical optimization work.
+
+Give it an objective, for example, *reduce Vision Transformer inference latency while preserving accuracy on NVIDIA AGX Orin*, and it works through the research process:
+
+1. Understand the objective, metrics, guards, and constraints.
+2. The **research lead** forms falsifiable hypotheses; the **staff researcher** challenges them.
+3. Cold **executors** run one experiment each, parallelized aggressively across free resources.
+4. The **verifier** checks measurements against artifacts, provenance, comparability, and noise.
+5. Results are kept, discarded, confirmed, or abandoned; findings shape the next cycle.
+
+The system can continue working unattended for hours. You can drop in, inspect the evidence, redirect the research, or let it proceed.
+
+> The goal is not to automate a sequence of experiments. It is to automate the empirical research process.
+
+## 🚀 Installation & Setup
+
+Prerequisites: [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview), [Kiseki](https://github.com/JonnaMat/kiseki) (or adapt to any other experiment tracking tool), and Python 3 with PyYAML.
 
 ```bash
 git clone <this repo> ~/src/magic-machine
 cd ~/src/magic-machine
-mkdir -p scripts && cp -n config/scripts/* scripts/ && chmod +x scripts/*   # local copy, gitignored
+mkdir -p scripts && cp -n config/scripts/* scripts/ && chmod +x scripts/*
 mkdir -p ~/.claude/skills ~/.claude/agents
 
 for s in magic-machine experiment setup; do
@@ -35,19 +41,60 @@ for a in executor verifier staff-researcher; do
 done
 ```
 
-Then, in an agent session on the machine that will host the work: `Read skills/setup/SKILL.md
-and set this machine up.` It writes `env.toml` and `hooks.py` under
-`~/.config/magic-machine/` and proves the loop with a smoke test.
+Then, in an agent session:
 
-## First project
+```text
+Read skills/setup/SKILL.md and set this machine up.
+```
+
+Setup writes `env.toml`, `hooks.py`, and `rules.md` under `~/.config/magic-machine/` / `~/research/` and validates the installation with a smoke test.
+
+### 🧪 First project
 
 ```bash
 cp -r templates/project ~/research/my-project
 mkdir -p ~/research/my-project/{notes,state/decisions}
-$EDITOR ~/research/my-project/project.toml      # objective, metric, target
-cd ~/research && claude
 ```
 
+Define the research objective and evaluation criteria in `project.toml`:
+
+```toml
+schema = 1
+name = "my-project"
+
+objective = """
+Optimize model inference performance while preserving accuracy.
+"""
+
+gates = []
+
+constraints = [
+  "Must run on the target device at batch size 1",
+  "FP16 baseline must remain unchanged",
+]
+
+[[metric]]
+measure = "median GPU latency in ms"
+better = "lower"
+target = 18.0
+
+[[guard]]
+measure = "validation accuracy"
+relation = ">="
+value = 0.90
 ```
+
+Start from the research workspace:
+
+```bash
+cd ~/research
+claude --dangerously-skip-permissions
+```
+
+Then:
+
+```text
 /magic-machine Project: my-project. Run the pre-flight, then keep going unattended.
 ```
+
+Interrupted runs resume cleanly: decisions and state live in files, not in chat.
