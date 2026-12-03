@@ -198,11 +198,12 @@ def list_links(spec: dict[str, Any], attempt: str, project: str) -> list[dict[st
 
 
 def list_link_columns(spec: dict[str, Any], first: list[str]) -> list[str]:
-    """Return the columns of a record's Links table in kiseki: `first`, then expect and guards."""
+    """Return `first` and the expect and guard metrics, or none for kiseki's defaults."""
     conditions = [spec["expect"]] if spec.get("expect") else []
     conditions += spec.get("guards") or []
     metrics = [condition.get("metric") for condition in conditions]
-    return [*first, *dict.fromkeys(f"metric:{metric}" for metric in metrics if metric)]
+    columns = dict.fromkeys(f"metric:{metric}" for metric in metrics if metric)
+    return [*first, *columns] if columns else []
 
 
 def set_spec_link_columns(spec_path: Path, spec: dict[str, Any]) -> None:
@@ -216,6 +217,8 @@ def set_spec_link_columns(spec_path: Path, spec: dict[str, Any]) -> None:
         return
     first = ["id", "status", "param:resource", "param:decision", "param:verdict"]
     record["link_columns"] = list_link_columns(spec, first)
+    if not record["link_columns"]:
+        return
     temporary = path.with_name(f"kiseki.json.{os.getpid()}.tmp")
     temporary.write_text(json.dumps(record, indent=2) + "\n")
     temporary.replace(path)
