@@ -197,6 +197,30 @@ def list_links(spec: dict[str, Any], attempt: str, project: str) -> list[dict[st
     return links
 
 
+def list_link_columns(spec: dict[str, Any], first: list[str]) -> list[str]:
+    """Return the columns of a record's Links table in kiseki: `first`, then expect and guards."""
+    conditions = [spec["expect"]] if spec.get("expect") else []
+    conditions += spec.get("guards") or []
+    metrics = [condition.get("metric") for condition in conditions]
+    return [*first, *dict.fromkeys(f"metric:{metric}" for metric in metrics if metric)]
+
+
+def set_spec_link_columns(spec_path: Path, spec: dict[str, Any]) -> None:
+    """Give the spec's record, if it has none, the Links columns that compare its attempts."""
+    path = spec_path.with_name("kiseki.json")
+    try:
+        record = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return
+    if not isinstance(record, dict) or record.get("kind") != "spec" or record.get("link_columns"):
+        return
+    first = ["id", "status", "param:resource", "param:decision", "param:verdict"]
+    record["link_columns"] = list_link_columns(spec, first)
+    temporary = path.with_name(f"kiseki.json.{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(record, indent=2) + "\n")
+    temporary.replace(path)
+
+
 def name_next_attempt(project: str, experiment: str) -> str:
     """Return the attempt after the highest one the experiment has in kiseki, a01 for the first."""
     listed = subprocess.run(
@@ -277,6 +301,7 @@ class Run:
             "checks": [],
             "tags": [self.project.name, self.spec["id"]],
             "links": list_links(self.spec, self.attempt, self.project.name),
+            "link_columns": list_link_columns(self.spec, ["id", "tool", "kind", "status"]),
             "messages": [],
             "notes": (self.spec.get("question") or "").strip(),
         }
@@ -654,6 +679,7 @@ def main() -> int:
     if args.smoke and not spec.get("smoke"):
         parser.error("--smoke: the spec has no smoke command")
     hooks = load_hooks()
+    set_spec_link_columns(spec_path, spec)
 
     claim = projects / ".state" / "resources" / resource
     claim.parent.mkdir(parents=True, exist_ok=True)

@@ -189,7 +189,10 @@ What the runner does, in order:
    tool runs ingested with its project, experiment and attempt as tags (step 6), is `child of` every
    experiment in the spec's `parents`, a `retry of` the attempt before it, and `tests` the spec's
    hypothesis. These are kiseki's link types; it shows them on both runs' pages, there as
-   `attempts`, `run by`, `parent of`, `retried by` and `tested by`.
+   `attempts`, `run by`, `parent of`, `retried by` and `tested by`. `link_columns` are the
+   columns of that Links table on the run's page: id, tool, kind, status and the `expect` and
+   `guards` metrics. The spec record gets them too on the first launch (id, status, resource,
+   decision, verdict and the same metrics), unless it sets its own.
    `scripts/status.sh` reads the experiment records from kiseki and
    the claims; nothing else is consulted to answer "what is running". Besides `kiseki.json`
    the run directory holds `run.log` (stdout and stderr, stage by stage), `progress.jsonl` if

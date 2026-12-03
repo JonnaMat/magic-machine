@@ -101,6 +101,8 @@ dir=$(python3 - <project> H-003 \
 import json, pathlib, subprocess, sys
 project, hypothesis, prediction, *title = sys.argv[1:]
 prediction = json.loads(prediction)  # checked before anything is created
+columns = ["id", "kind", "status", "param:experiment", "param:decision", "param:verdict",
+           f"metric:{prediction['metric']}"]
 started = subprocess.run(["kiseki", "start", "magic-machine", f"{project}_{hypothesis}"],
                          capture_output=True, text=True, check=True)
 directory = pathlib.Path(started.stdout.split()[-1])
@@ -109,6 +111,7 @@ record |= {"kind": "hypothesis", "status": "ok", "notes_file": f"{hypothesis}.md
            "name": " — ".join([hypothesis, *title]),
            "params": {"project": project, "hypothesis": hypothesis, "verdict": "open",
                       "prediction": prediction},
+           "link_columns": columns,
            "tags": [project, hypothesis]}
 (directory / "kiseki.json").write_text(json.dumps(record, indent=2) + "\n")
 print(directory)
@@ -529,9 +532,12 @@ EOF
 )
 ```
 
-Then write `$dir/report.md` as below. If several projects ran, one more report with `all` as the
-project holds just the merged table. The project's newest report (kind `report`, tag
-`<project>`) is the answer to "what happened": write it before answering that question in chat.
+Then set `link_columns` in `$dir/kiseki.json` to `id`, `status`, `param:decision`,
+`param:verdict` and a `metric:<key>` per metric column of the table, so the report's Links table
+in kiseki compares the same numbers, and write `$dir/report.md` as below. If several projects
+ran, one more report with `all` as the project holds just the merged table. The project's newest
+report (kind `report`, tag `<project>`) is the answer to "what happened": write it before
+answering that question in chat.
 
 ```markdown
 # <project> — report <stamp>
