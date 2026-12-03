@@ -197,15 +197,6 @@ def list_links(spec: dict[str, Any], attempt: str, project: str) -> list[dict[st
     return links
 
 
-def list_link_columns(spec: dict[str, Any], first: list[str]) -> list[str]:
-    """Return `first` and the expect and guard metrics, or none for kiseki's defaults."""
-    conditions = [spec["expect"]] if spec.get("expect") else []
-    conditions += spec.get("guards") or []
-    metrics = [condition.get("metric") for condition in conditions]
-    columns = dict.fromkeys(f"metric:{metric}" for metric in metrics if metric)
-    return [*first, *columns] if columns else []
-
-
 def set_spec_link_columns(spec_path: Path, spec: dict[str, Any]) -> None:
     """Give the spec's record, if it has none, the Links columns that compare its attempts."""
     path = spec_path.with_name("kiseki.json")
@@ -215,10 +206,14 @@ def set_spec_link_columns(spec_path: Path, spec: dict[str, Any]) -> None:
         return
     if not isinstance(record, dict) or record.get("kind") != "spec" or record.get("link_columns"):
         return
-    first = ["id", "status", "param:resource", "param:decision", "param:verdict"]
-    record["link_columns"] = list_link_columns(spec, first)
-    if not record["link_columns"]:
+    conditions = [spec["expect"]] if spec.get("expect") else []
+    conditions += spec.get("guards") or []
+    metrics = [condition.get("metric") for condition in conditions]
+    columns = dict.fromkeys(f"metric:{metric}" for metric in metrics if metric)
+    if not columns:
         return
+    first = ["id", "status", "param:resource", "param:decision", "param:verdict"]
+    record["link_columns"] = [*first, *columns]
     temporary = path.with_name(f"kiseki.json.{os.getpid()}.tmp")
     temporary.write_text(json.dumps(record, indent=2) + "\n")
     temporary.replace(path)
@@ -304,7 +299,6 @@ class Run:
             "checks": [],
             "tags": [self.project.name, self.spec["id"]],
             "links": list_links(self.spec, self.attempt, self.project.name),
-            "link_columns": list_link_columns(self.spec, ["id", "tool", "kind", "status"]),
             "messages": [],
             "notes": (self.spec.get("question") or "").strip(),
         }
