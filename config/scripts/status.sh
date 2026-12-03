@@ -144,7 +144,9 @@ holders = {c["resource"]: c["fields"].get("run") for c in claims if not c["pid_d
 listed = subprocess.run(
     ["kiseki", "ls", "tool=magic-machine", "kind=experiment", "--json",
      "--limit", "1000000"],
-    stdout=subprocess.PIPE, text=True, check=True)
+    capture_output=True, text=True)
+if listed.returncode:
+    sys.exit(listed.stderr)
 for row in json.loads(listed.stdout):
     params = row["params"]
     resource = params.get("resource")
@@ -181,6 +183,8 @@ if only:
     runs = [r for r in runs if r["project"] == project or os.path.realpath(r["run"]) == only]
     kept = {r["run"] for r in runs}
     claims = [c for c in claims if c["fields"].get("run") in kept]
+    projects = [p for p in projects
+                if p["name"] in {r["project"] for r in runs} or os.path.realpath(p["dir"]) == only]
 runs.sort(key=lambda r: r["age_s"] if r["age_s"] is not None else -1)
 totals = {
     "projects": len(projects),
@@ -208,7 +212,7 @@ if as_json:
 print("root: %s   generated: %s" % (root, now.strftime("%Y-%m-%dT%H:%M:%SZ")))
 print("")
 
-if not projects:
+if not projects and not only:
     print("no projects under %s (create one: cp -r templates/project %s/<name>)" % (root, root))
 else:
     header = "%-20s %-9s %-9s %-9s %-7s %-10s %-28s %-8s" % (
