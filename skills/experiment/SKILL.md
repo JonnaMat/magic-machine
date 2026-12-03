@@ -224,7 +224,7 @@ stop before it ends, report the run path and `state: running`.
 Once the run is `done`:
 
 6. The run itself is in kiseki already. A tool kiseki has an extractor for (`trt-bench`,
-   `ptv3-inference-benchmarks`) also gets its own records, straight from the tool's artifacts
+   `pilot-auto-system-bench`) also gets its own records, straight from the tool's artifacts
    folder. The stage leaves the tool's tree in `$WORK/artifacts/` (`<branch>/...` as the tool
    writes it, engines included), not in the run directory, and its `metrics` read from there.
    When the spec lists it under `ingest`, the runner has taken it in already (section `ingest` of
