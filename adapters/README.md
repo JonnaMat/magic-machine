@@ -21,7 +21,9 @@ except this file and the template.
 ## Rules
 
 - **Written from a run, not from documentation.** Every command in an adapter must have been
-  executed on the target host at least once, and the adapter says when.
+  executed on the target host at least once, and the adapter says when. The exception: a command
+  setup changed after a tool update, listed under `UNVERIFIED at <commit>` at the top until a run
+  at that commit has executed it.
 - **Literal.** Real paths, real flags. No `$PRECISION` placeholders. If a step must be byte-identical
   every time, put it in a script inside the tool's repo and reference the script path.
 - **State the artifact.** The file the command writes is what `metrics:` reads. An adapter without

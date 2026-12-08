@@ -61,9 +61,9 @@ python3 -c 'import yaml'               # scripts/run.py needs PyYAML
   the user's own job scripts name.
 - **A device that is its own one-node Slurm cluster** (not a shared cluster): besides the checks
   above, its `list_resource_users` counts anyone's running job there, and its `trace_resource` all
-  but the job the run's own tool holds, told apart by that job's name and the account it runs under
-  on the device. If the tool holds the node from start to end, the partition's time limit caps that
-  stretch: write the limit in its adapter.
+  but the job the run's own tool holds, told apart by the job id the run recorded, else by that
+  job's name and the account it runs under on the device. If the tool holds the node from start to
+  end, the partition's time limit caps that stretch: write the limit in its adapter.
 - **Tools.** The git checkouts under the source directory (remote, branch, commit). In each, the
   README, the entry scripts and the outputs of earlier runs give the commands and artifact paths
   the adapters need.
