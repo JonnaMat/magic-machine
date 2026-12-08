@@ -23,17 +23,15 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - Keep what the human told an earlier run (the rules in `rules.md`, caps) until they take it
   back. An `env.toml` that still has `invalid_run` or `prefer` predates `rules.md`: move them
   there, one dated line each, and show the human the lines to delete from `env.toml`. An entry you cannot trace to the human is a question to them, not a deletion.
-- For each tool, start from the commit on its adapter's **Last verified** line (an older
-  adapter: the one on its **Repo** line, as a starting point only). Updating a checkout is a
-  change on a main branch: ask first, and pull only with `--ff-only` while `scripts/status.sh`
-  shows no running run. Read `git log` and the diff of what a spec runs since that commit:
-  commands, flags, output files, versions, how it takes the host. Update `hooks.py` and
-  `facts.md`. In the adapter, do not rewrite a command from the diff alone: list what changed
-  under **Known quirks** as unverified at the new commit. The tool counts as changed until a run
-  at that commit passes; then update the commands and **Last verified** (date, commit, run). If
-  kiseki has an extractor for the tool, check it still reads the output files: one it no longer
-  reads is a kiseki fix, filed as `rules.md` lets you or shown to the human, never a workaround
-  in a spec. In the report, name the project tools that read a changed file (do not edit them).
+- For each tool, read `git log` and the diff of what a spec runs since the commit of the
+  adapter's last verified run (that run's provenance names it). Pulling a checkout is a change
+  on a main branch: ask first, and pull only with `--ff-only` while `scripts/status.sh` shows no
+  running run. Update `hooks.py` and `facts.md`. Put `UNVERIFIED at <commit>: <what changed>` at
+  the top of the adapter, and remove each part only when a run at that commit has executed the
+  command it concerns. If kiseki has an extractor for the tool, check it still reads the output
+  files: one it no longer reads is a kiseki fix, filed as `rules.md` lets you or shown to the
+  human, never a workaround in a spec. In the report, name the project tools that read a changed
+  file (do not edit them).
 - Create no new project, and repeat the smoke test only for a resource or tool that changed.
 
 ## 1. Find out by command, then ask the rest
