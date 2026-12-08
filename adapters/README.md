@@ -37,4 +37,4 @@ except this file and the template.
 2. Copy `_template.md` to `<tool>.md` and fill it in from that output.
 3. Add the tool's repo and hosts to `env.toml: tools:`.
 4. Prove it: run the command once through `skills/experiment/SKILL.md` with a cold executor, and
-   paste the run path into the adapter's `Last verified` line.
+   paste the run path and the tool's commit into the adapter's `Last verified` line.
