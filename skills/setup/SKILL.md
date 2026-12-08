@@ -26,13 +26,14 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - For each tool, find the commit of the adapter's last verified run: on its **Last verified**
   line, else in that run's provenance, else ask. Pulling a checkout is a change on a main
   branch: ask first, and pull only with `--ff-only` while `scripts/status.sh` shows no running
-  run. If what a spec runs changed since that commit (`git log`, the diff), update `hooks.py`
-  and `facts.md`, and put `UNVERIFIED at <commit>: <what changed>` at the top of the adapter.
-  When a run at that commit has executed a changed command, remove its part and set **Last
-  verified** to that run (date, host, commit, run). If kiseki has an extractor for the tool,
-  check it still reads the output files: one it no longer reads is a kiseki fix, filed as
-  `rules.md` lets you or shown to the human, never a workaround in a spec. In the report, name
-  the project tools that read a changed file (do not edit them).
+  run. If what a spec runs changed since the verified commit (`git log`, the diff), update
+  `hooks.py`, `facts.md` and the adapter's commands and `Writes:` paths, and put
+  `UNVERIFIED at <new commit>: <what changed>` at the top of the adapter. When a run at the new
+  commit has executed a changed command, remove its part and set **Last verified** to that run
+  (date, host, commit, run). If kiseki has an extractor for the tool, check it still reads the
+  output files: one it no longer reads is a kiseki fix, filed as `rules.md` lets you or shown to
+  the human, never a workaround in a spec. In the report, name the project tools that read a
+  changed file (do not edit them).
 - Create no new project, and repeat the smoke test only for a resource or tool that changed.
 
 ## 1. Find out by command, then ask the rest
@@ -58,10 +59,10 @@ python3 -c 'import yaml'               # scripts/run.py needs PyYAML
   `list_resource_users`, the other `probe_resource`.
 - **Scheduler.** If a host answers `sinfo`: partitions, time limits, GPU types, and the partition
   the user's own job scripts name.
-- **A device that is its own one-node Slurm cluster** (not a shared cluster): its
-  `list_resource_users` counts anyone's running job there, and its `trace_resource` all but the job
-  the run's own tool holds, told apart by that job's name and the account it runs under on the
-  device. If the tool holds the node from start to end, the partition's time limit caps that
+- **A device that is its own one-node Slurm cluster** (not a shared cluster): besides the checks
+  above, its `list_resource_users` counts anyone's running job there, and its `trace_resource` all
+  but the job the run's own tool holds, told apart by that job's name and the account it runs under
+  on the device. If the tool holds the node from start to end, the partition's time limit caps that
   stretch: write the limit in its adapter.
 - **Tools.** The git checkouts under the source directory (remote, branch, commit). In each, the
   README, the entry scripts and the outputs of earlier runs give the commands and artifact paths
