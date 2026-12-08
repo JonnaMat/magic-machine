@@ -23,15 +23,16 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - Keep what the human told an earlier run (the rules in `rules.md`, caps) until they take it
   back. An `env.toml` that still has `invalid_run` or `prefer` predates `rules.md`: move them
   there, one dated line each, and show the human the lines to delete from `env.toml`. An entry you cannot trace to the human is a question to them, not a deletion.
-- For each tool, read `git log` and the diff of what a spec runs since the commit of the
-  adapter's last verified run (that run's provenance names it). Pulling a checkout is a change
-  on a main branch: ask first, and pull only with `--ff-only` while `scripts/status.sh` shows no
-  running run. Update `hooks.py` and `facts.md`. Put `UNVERIFIED at <commit>: <what changed>` at
-  the top of the adapter, and remove each part only when a run at that commit has executed the
-  command it concerns. If kiseki has an extractor for the tool, check it still reads the output
-  files: one it no longer reads is a kiseki fix, filed as `rules.md` lets you or shown to the
-  human, never a workaround in a spec. In the report, name the project tools that read a changed
-  file (do not edit them).
+- For each tool, find the commit of the adapter's last verified run: on its **Last verified**
+  line, else in that run's provenance, else ask. Pulling a checkout is a change on a main
+  branch: ask first, and pull only with `--ff-only` while `scripts/status.sh` shows no running
+  run. If what a spec runs changed since that commit (`git log`, the diff), update `hooks.py`
+  and `facts.md`, and put `UNVERIFIED at <commit>: <what changed>` at the top of the adapter.
+  When a run at that commit has executed a changed command, remove its part and set **Last
+  verified** to that run (date, host, commit, run). If kiseki has an extractor for the tool,
+  check it still reads the output files: one it no longer reads is a kiseki fix, filed as
+  `rules.md` lets you or shown to the human, never a workaround in a spec. In the report, name
+  the project tools that read a changed file (do not edit them).
 - Create no new project, and repeat the smoke test only for a resource or tool that changed.
 
 ## 1. Find out by command, then ask the rest
@@ -59,9 +60,9 @@ python3 -c 'import yaml'               # scripts/run.py needs PyYAML
   the user's own job scripts name.
 - **A device that is its own one-node Slurm cluster** (not a shared cluster): its
   `list_resource_users` counts anyone's running job there, and its `trace_resource` all but the job
-  the run's own tool holds, told apart by that job's name and the session's own user. If the tool
-  holds the node from start to end, the partition's time limit caps that stretch: write the limit in
-  its adapter.
+  the run's own tool holds, told apart by that job's name and the account it runs under on the
+  device. If the tool holds the node from start to end, the partition's time limit caps that
+  stretch: write the limit in its adapter.
 - **Tools.** The git checkouts under the source directory (remote, branch, commit). In each, the
   README, the entry scripts and the outputs of earlier runs give the commands and artifact paths
   the adapters need.
