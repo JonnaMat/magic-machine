@@ -15,9 +15,9 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - Read the existing files first. They are the starting point: probe again, and ask only where a
   probe contradicts them or something is new.
 - `env.toml` is the human's once it exists: never write it. Show each change as the lines to add
-  or replace, and let them apply it. Exception: if the human has said setup may edit it (a line in
-  `facts.md`, or said in this session), copy it to `env.toml.bak-<date>-<reason>` first, edit it, and
-  show the diff.
+  or replace, and let them apply it. Exception: a dated `(human)` line in `rules.md` that lets
+  setup edit it (write that line when the human says so in the session). Then show the lines,
+  copy the file to `env.toml.bak-$(date +%F)-<short-reason>`, apply them, and show the diff.
 - `scripts/` is this machine's copy of `config/scripts/`, outside git. When `config/scripts/`
   changed since, show `diff -ru config/scripts scripts` and let the human say what to take.
 - Change `hooks.py` and adapters in place and show the diff before you write. Never copy an
@@ -25,12 +25,14 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - Keep what the human told an earlier run (the rules in `rules.md`, caps) until they take it
   back. An `env.toml` that still has `invalid_run` or `prefer` predates `rules.md`: move them
   there, one dated line each, and show the human the lines to delete from `env.toml`. An entry you cannot trace to the human is a question to them, not a deletion.
-- A tool changed when its checkout is past the commit on its adapter's **Repo** line. Pull it,
-  then read `git log <that commit>..HEAD` and the diff of what a spec runs: commands, flags,
-  output files, versions, how it takes the host. Update the adapter, `hooks.py` and `facts.md`
-  to match. Also check kiseki's extractor still reads the output files: a file it no longer
-  finds is a kiseki issue or pull request, not a workaround in a spec. Name the project tools
-  that read a renamed file; do not edit them.
+- For each tool: pull its checkout when the work tree is clean and no run holds it (otherwise
+  ask). It changed if HEAD is past the commit on its adapter's **Repo** line. Then read
+  `git log <that commit>..HEAD` and the diff of what a spec runs: commands, flags, output files,
+  versions, how it takes the host. Update the adapter (its **Repo** line to the new HEAD),
+  `hooks.py` and `facts.md` to match. Check that kiseki's extractor still reads the output
+  files: one it no longer reads is a kiseki fix, filed as `rules.md` lets you or shown to the
+  human, never a workaround in a spec. Name in the report the project tools that read a changed
+  file; do not edit them.
 - Create no new project, and repeat the smoke test only for a resource or tool that changed.
 
 ## 1. Find out by command, then ask the rest
@@ -55,9 +57,10 @@ python3 -c 'import yaml'               # scripts/run.py needs PyYAML
   runtime, firmware). Try the usual sources and keep the command that answers: one becomes
   `list_resource_users`, the other `probe_resource`.
 - **Scheduler.** If a host answers `sinfo`: partitions, time limits, GPU types, and the partition
-  the user's own job scripts name. A device can be its own one-node cluster. Then anyone's
-  running job is a user in `list_resource_users`, a tool may hold the node itself from start to
-  end, and the partition's time limit caps a session.
+  the user's own job scripts name. A device can be its own one-node cluster. Then
+  `list_resource_users` counts anyone's running job (before launch none is the run's own), and
+  `trace_resource` all but the job the run's tool holds. If the tool holds the node from start
+  to end, the partition's time limit caps that stretch: write the limit in its adapter.
 - **Tools.** The git checkouts under the source directory (remote, branch, commit). In each, the
   README, the entry scripts and the outputs of earlier runs give the commands and artifact paths
   the adapters need.
@@ -105,8 +108,9 @@ runs; implement it for a shared device, where another user can start during a ru
 
 Propose the permissions the unattended session needs — the repo's scripts, ssh to the hosts in
 `env.toml`, the tool repos, writes under the projects root — and a deny for edits of `env.toml`
-(Claude Code: `Edit(<absolute path of env.toml>)`), unless the human lets setup edit it. Write
-them to the runtime's settings only on a yes.
+(Claude Code: `Edit(<absolute path of env.toml>)`). Write them to the runtime's settings only on
+a yes. The deny guards the orchestrator too: if the human drops it so setup can edit `env.toml`,
+the orchestrator still never writes it.
 
 ## 3. Verify with commands, not with assumptions
 
