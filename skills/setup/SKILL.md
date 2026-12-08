@@ -15,9 +15,9 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - Read the existing files first. They are the starting point: probe again, and ask only where a
   probe contradicts them or something is new.
 - `env.toml` is the human's once it exists: never write it. Show each change as the lines to add
-  or replace, and let them apply it. Exception: a dated `(human)` line in `rules.md` that lets
-  setup edit it (write that line when the human says so in the session). Then show the lines,
-  copy the file to `env.toml.bak-$(date +%F)-<short-reason>`, apply them, and show the diff.
+  or replace, and let them apply it. If the human tells you in this session to apply them
+  yourself, copy the file to `env.toml.bak-$(date +%F)-<short-reason>` first and show the diff.
+  That holds for this session only: record it nowhere as a standing permission.
 - `scripts/` is this machine's copy of `config/scripts/`, outside git. When `config/scripts/`
   changed since, show `diff -ru config/scripts scripts` and let the human say what to take.
 - Change `hooks.py` and adapters in place and show the diff before you write. Never copy an
@@ -25,14 +25,15 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - Keep what the human told an earlier run (the rules in `rules.md`, caps) until they take it
   back. An `env.toml` that still has `invalid_run` or `prefer` predates `rules.md`: move them
   there, one dated line each, and show the human the lines to delete from `env.toml`. An entry you cannot trace to the human is a question to them, not a deletion.
-- For each tool: pull its checkout when the work tree is clean and no run holds it (otherwise
-  ask). It changed if HEAD is past the commit on its adapter's **Repo** line. Then read
-  `git log <that commit>..HEAD` and the diff of what a spec runs: commands, flags, output files,
-  versions, how it takes the host. Update the adapter (its **Repo** line to the new HEAD),
-  `hooks.py` and `facts.md` to match. Check that kiseki's extractor still reads the output
-  files: one it no longer reads is a kiseki fix, filed as `rules.md` lets you or shown to the
-  human, never a workaround in a spec. Name in the report the project tools that read a changed
-  file; do not edit them.
+- For each tool: pull its checkout if it is on its default branch with a clean work tree;
+  otherwise ask. It changed if HEAD is past the newest commit its adapter's **Repo** line names.
+  Then read `git log <that commit>..HEAD` and the diff of what a spec runs: commands, flags,
+  output files, versions, how it takes the host. Update the adapter (add HEAD to its **Repo**
+  line as read by setup; keep the commit of the last verified run), `hooks.py` and `facts.md`.
+  Check that kiseki's extractor still reads the output files: one it no longer reads is a kiseki
+  fix, filed as `rules.md` lets you or shown to the human, never a workaround in a spec. In the
+  report, name the project tools that read a changed file (do not edit them), and say that specs
+  running from the checkout, not a pinned worktree, now run HEAD.
 - Create no new project, and repeat the smoke test only for a resource or tool that changed.
 
 ## 1. Find out by command, then ask the rest
@@ -109,8 +110,7 @@ runs; implement it for a shared device, where another user can start during a ru
 Propose the permissions the unattended session needs — the repo's scripts, ssh to the hosts in
 `env.toml`, the tool repos, writes under the projects root — and a deny for edits of `env.toml`
 (Claude Code: `Edit(<absolute path of env.toml>)`). Write them to the runtime's settings only on
-a yes. The deny guards the orchestrator too: if the human drops it so setup can edit `env.toml`,
-the orchestrator still never writes it.
+a yes.
 
 ## 3. Verify with commands, not with assumptions
 
