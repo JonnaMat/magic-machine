@@ -90,7 +90,8 @@ stages:
 
 The command lines above are shaped like the real ones; the real ones come from `adapters/<tool>.md`.
 A command the adapter lists under `UNVERIFIED` has not run at the tool's current commit: launch
-with `--smoke`, and do not compare its first run with a baseline from an older commit.
+with `--smoke` if the spec has one, and compare no run at that commit with a baseline measured at
+an older one: measure the baseline again first.
 A stage may reference only `$RUN`, `$EXP`, `$RESOURCE`, `$ATTEMPT` and `$WORK` — the runner
 exports those.
 
