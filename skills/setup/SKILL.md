@@ -15,9 +15,7 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - Read the existing files first. They are the starting point: probe again, and ask only where a
   probe contradicts them or something is new.
 - `env.toml` is the human's once it exists: never write it. Show each change as the lines to add
-  or replace, and let them apply it. If the human tells you in this session to apply them
-  yourself, copy the file to `env.toml.bak-$(date +%F)-<short-reason>` first and show the diff.
-  That holds for this session only: record it nowhere as a standing permission.
+  or replace, and let them apply it.
 - `scripts/` is this machine's copy of `config/scripts/`, outside git. When `config/scripts/`
   changed since, show `diff -ru config/scripts scripts` and let the human say what to take.
 - Change `hooks.py` and adapters in place and show the diff before you write. Never copy an
@@ -25,11 +23,12 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - Keep what the human told an earlier run (the rules in `rules.md`, caps) until they take it
   back. An `env.toml` that still has `invalid_run` or `prefer` predates `rules.md`: move them
   there, one dated line each, and show the human the lines to delete from `env.toml`. An entry you cannot trace to the human is a question to them, not a deletion.
-- For each tool: pull its checkout if it is on its default branch with a clean work tree;
-  otherwise ask. It changed if HEAD is past the newest commit its adapter's **Repo** line names.
-  Then read `git log <that commit>..HEAD` and the diff of what a spec runs: commands, flags,
-  output files, versions, how it takes the host. Update the adapter (add HEAD to its **Repo**
-  line as read by setup; keep the commit of the last verified run), `hooks.py` and `facts.md`.
+- For each tool: `git pull --ff-only` its checkout if it is on its default branch with a clean
+  work tree and `scripts/status.sh` shows no running run; otherwise ask. Read `git log` and the
+  diff of what a spec runs since the commit on its adapter's **Last verified** line: commands,
+  flags, output files, versions, how it takes the host. Update the adapter (**Repo** to HEAD,
+  **Last verified** unchanged), `hooks.py` and `facts.md`. Until a run verifies HEAD, the tool
+  counts as changed.
   Check that kiseki's extractor still reads the output files: one it no longer reads is a kiseki
   fix, filed as `rules.md` lets you or shown to the human, never a workaround in a spec. In the
   report, name the project tools that read a changed file (do not edit them), and say that specs
@@ -59,9 +58,9 @@ python3 -c 'import yaml'               # scripts/run.py needs PyYAML
   `list_resource_users`, the other `probe_resource`.
 - **Scheduler.** If a host answers `sinfo`: partitions, time limits, GPU types, and the partition
   the user's own job scripts name. A device can be its own one-node cluster. Then
-  `list_resource_users` counts anyone's running job (before launch none is the run's own), and
-  `trace_resource` all but the job the run's tool holds. If the tool holds the node from start
-  to end, the partition's time limit caps that stretch: write the limit in its adapter.
+  `list_resource_users` counts anyone's running job (before launch none is the run's own). If a
+  tool holds the node from start to end, the partition's time limit caps that stretch: write
+  the limit in its adapter.
 - **Tools.** The git checkouts under the source directory (remote, branch, commit). In each, the
   README, the entry scripts and the outputs of earlier runs give the commands and artifact paths
   the adapters need.

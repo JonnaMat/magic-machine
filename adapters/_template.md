@@ -83,4 +83,4 @@ Units: <ms, images/s, mAP>. Which field the project's primary metric comes from:
 
 ## Last verified
 
-<YYYY-MM-DD> on <host>, run `<absolute run path>`, kiseki `<tool>/<stamp>`.
+<YYYY-MM-DD> on <host>, at commit `<hash>`, run `<absolute run path>`, kiseki `<tool>/<stamp>`.
