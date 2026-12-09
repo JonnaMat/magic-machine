@@ -1,5 +1,4 @@
 /adapters/*
 !/adapters/README.md
 !/adapters/_template.md
-/scripts/
 __pycache__/
