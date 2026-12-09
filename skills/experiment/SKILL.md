@@ -164,21 +164,7 @@ What the runner does, in order:
    into its `runner/` as they were at launch and writes `kiseki.json` there, status `running`.
    kiseki reads that file again whenever runs are listed, so the record in kiseki is the
    run's state from launch on, and the only progress signal anyone else can see (every field:
-   `kiseki schema magic-machine`):
-
-```json
-{
-  "schema": 1, "tool": "magic-machine", "kind": "experiment", "name": "EXP-001 a01",
-  "build": "my-project-EXP-001",
-  "status": "running", "started": "2026-11-16T03:12:10+01:00", "ended": null,
-  "params": {"project": "my-project", "experiment": "EXP-001", "attempt": "a01",
-             "resource": "thor-1", "hypothesis": "H-003", "stage": "build"},
-  "metrics": {}, "checks": [], "messages": [], "tags": ["my-project", "EXP-001"],
-  "notes": "<the spec's question>",
-  "links": [{"rel": "ran", "to": {"tag": ["my-project", "EXP-001", "a01"]}}]
-}
-```
-
+   `kiseki schema magic-machine`).
    `build` is shared by the spec record and every attempt of it, so kiseki's runs table shows them
    as one group (ids restart per project, so it names the project too). `status` is one of
    `running | ok | failed | abandoned`; `scripts/status.sh` shows `ok` as
@@ -199,10 +185,8 @@ What the runner does, in order:
    the spec has `progress`, `runner/` and whatever the stages wrote. A retry is a new run and
    leaves the failed one in place.
 3. Records provenance in `kiseki.json`: one `provenance` entry per path in the spec's
-   `provenance.repos` (a repository's commit, branch, subject and dirty files; a file's sha256;
-   a directory's, also one inside a repository, as `find . -type f | sed 's#^\./##' |
-   LC_ALL=C sort | xargs -d '\n' sha256sum | sha256sum` in it; a path it cannot read gets an
-   `error`), one for the machine that launched the run (`runner`), one per stage with its
+   `provenance.repos` (a repository's commit, branch and dirty files; a file's or a
+   directory's sha256), one for the machine that launched the run (`runner`), one per stage with its
    command, and the resource with the versions from `hooks.py` as `host`. So kiseki's
    comparison of a run with its baseline lists what differs between the two, and a pinned model
    or input needs no hash file of its own.
