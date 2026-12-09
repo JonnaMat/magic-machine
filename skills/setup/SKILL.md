@@ -21,8 +21,7 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
 - Change `hooks.py` and adapters in place and show the diff before you write. Never copy an
   example over an existing file, and never replace an implemented `hooks.py`.
 - Keep what the human told an earlier run (the rules in `rules.md`, caps) until they take it
-  back. An `env.toml` that still has `invalid_run` or `prefer` predates `rules.md`: move them
-  there, one dated line each, and show the human the lines to delete from `env.toml`. An entry you cannot trace to the human is a question to them, not a deletion.
+  back.
 - Create no new project, and repeat the smoke test only for a resource or tool that changed.
 
 ## 1. Find out by command, then ask the rest
@@ -123,7 +122,6 @@ are setup problems — fix them or write them down; they are not things to disco
 
 ```bash
 cp -r templates/project ~/research/<project>
-mkdir -p ~/research/<project>/{notes,state/decisions}
 $EDITOR ~/research/<project>/project.toml          # objective, metric, target
 # then create the spec EXP-001 as skills/experiment/SKILL.md describes
 ```
