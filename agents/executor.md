@@ -38,7 +38,9 @@ attempt (`a02`, `a03`):
 
 Make the smallest fix, leave it uncommitted and put its diff in the report. Two fixes at most;
 then report the failing line and stop. What is measured stays untouched: the spec's commands and
-parameters, and the model or code under test.
+parameters, and the model or code under test. A fix to `scripts/` changes the live magic-machine
+checkout: say so in the report; the lead turns it into a pull request and reverts the local
+change once that merges.
 
 ## Never
 
