@@ -16,8 +16,6 @@ If `env.toml`, `hooks.py` or an adapter already exists, this is an update, not a
   probe contradicts them or something is new.
 - `env.toml` is the human's once it exists: never write it. Show each change as the lines to add
   or replace, and let them apply it.
-- `scripts/` is this machine's copy of `config/scripts/`, outside git. When `config/scripts/`
-  changed since, show `diff -ru config/scripts scripts` and let the human say what to take.
 - Change `hooks.py` and adapters in place and show the diff before you write. Never copy an
   example over an existing file, and never replace an implemented `hooks.py`.
 - Keep what the human told an earlier run (the rules in `rules.md`, caps) until they take it

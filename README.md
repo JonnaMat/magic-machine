@@ -30,7 +30,6 @@ Prerequisites: [Claude Code](https://docs.anthropic.com/en/docs/claude-code/over
 ```bash
 git clone <this repo> ~/src/magic-machine
 cd ~/src/magic-machine
-mkdir -p scripts && cp -n config/scripts/* scripts/ && chmod +x scripts/*
 mkdir -p ~/.claude/skills ~/.claude/agents
 
 for s in magic-machine experiment setup; do
