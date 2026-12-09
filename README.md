@@ -53,36 +53,10 @@ Setup writes `env.toml`, `hooks.py`, and `rules.md` under `~/.config/magic-machi
 
 ```bash
 cp -r templates/project ~/research/my-project
-mkdir -p ~/research/my-project/{notes,state/decisions}
 ```
 
-Define the research objective and evaluation criteria in `project.toml`:
-
-```toml
-schema = 1
-name = "my-project"
-
-objective = """
-Optimize model inference performance while preserving accuracy.
-"""
-
-gates = []
-
-constraints = [
-  "Must run on the target device at batch size 1",
-  "FP16 baseline must remain unchanged",
-]
-
-[[metric]]
-measure = "median GPU latency in ms"
-better = "lower"
-target = 18.0
-
-[[guard]]
-measure = "validation accuracy"
-relation = ">="
-value = 0.90
-```
+Fill in `project.toml`: the objective, a `[[metric]]` per number to improve with its target, and
+a `[[guard]]` per limit that must hold. Its comments say what each field means.
 
 Start from the research workspace:
 

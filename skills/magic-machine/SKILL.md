@@ -283,7 +283,8 @@ are optional and earn their cost only when the work is bigger than one context o
 parallel — an `analyst` reading 40 logs is worth it; a `designer` for one obvious next step is
 not.
 
-Model per role comes from `env.toml: models:`. Do not spawn an agent to answer what one command
+Model per role comes from `env.toml: models:`; a role it does not name uses the runtime's
+default. Do not spawn an agent to answer what one command
 answers.
 
 ## Verification
@@ -332,6 +333,7 @@ commit on a repository's default branch unless the human types it in this sessio
 When blocked, **park it** and keep working:
 
 ```bash
+mkdir -p ~/research/<project>/state/decisions
 cat > ~/research/<project>/state/decisions/$(date -u +%F)-<slug>.md <<'EOF'
 # <question>
 Options: A … / B …
