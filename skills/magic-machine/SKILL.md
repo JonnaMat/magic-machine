@@ -295,7 +295,11 @@ answers.
   than the best kept result, beyond the baseline's measured spread.
 - A result is kept only while every `[[guard]]` of the project holds, measured in this run or
   in a linked one. A change that leaves the outputs identical may cover an accuracy guard with
-  a run that compares the outputs against the baseline's instead of a full evaluation.
+  a run that compares the outputs against the baseline's instead of a full evaluation: fixed
+  inputs and seed, edge cases included (NaN, Inf, ±0, empty and odd sizes, the capacity
+  limit), the output buffer filled with a poison value first so an output left unwritten shows,
+  and the comparator named in the spec, bit-identical or a tolerance with its reason. Its metric
+  is the number of mismatching cases, and its guard `== 0`.
 - Check provenance: right commit, resource, precision, TRT/DRIVE OS. A number from the wrong engine
   is not a result.
 - Surprising number: rerun before believing it, or have `verifier` rerun it.

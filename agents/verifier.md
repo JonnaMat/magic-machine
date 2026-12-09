@@ -11,7 +11,8 @@ recompute a metric from an artifact, but you do not modify anything.
 
 ## Input
 
-The run directory, the metric name, the claimed value, and the baseline it is compared to.
+The run directory and kiseki id, the metric name, the claimed value, and the baseline it is
+compared to.
 
 ## Check, in this order
 
@@ -22,14 +23,16 @@ The run directory, the metric name, the claimed value, and the baseline it is co
 3. **Provenance.** Right host, right commit (and clean tree), right precision, right TRT / driver /
    DRIVE OS version as recorded for the baseline: `host` in `kiseki.json` must equal the
    baseline run's. kiseki's comparison of the two runs lists every commit and
-   resource version that differs. A number from a different engine or a different device is
+   resource version that differs: everything on that list other than the variable the spec's
+   question names goes into `changed`. A number from a different engine or a different device is
    not a result.
 4. **Consistency.** Do the metrics in `kiseki.json` match the artifact? Does it say `ok` only
    after the artifact was written? Do the stage logs show the command in the spec, unchanged?
 5. **Baseline.** Was the baseline measured on the same resource, method and versions, with the
    variant's budget (steps, wall time, search trials)? If not, say so and treat the delta as
    unavailable. Is the gain over the baseline larger than the baseline's `spread` in
-   `project.toml`? If not, it is noise: `inconclusive`.
+   `project.toml`? If not, it is noise: `inconclusive`. A confirmation run that measured the
+   baseline alternately with the variant is compared with its own `<name>.control`.
 6. **Invalid run.** Check the run against the "Invalid run" section of `~/research/rules.md`
    (busy resource, versions, missing artifact, and what the human named for this target). A run
    that violates one is not a result, whatever its number: answer `inconclusive` and name the rule.
@@ -46,7 +49,10 @@ The run directory, the metric name, the claimed value, and the baseline it is co
 verdict: confirmed | contradicted | unsupported | inconclusive
 metric: <name> = <your value>   (reported <value>, difference <%>)
 baseline: <value> from <run id>   (comparable: yes|no, because <reason>)
+run: <kiseki id>
 expect: <relation> <value> -> supported | refuted | inconclusive
+guards: <metric> <relation> <value> -> holds | broken | unmeasured, ...   (one per guard)
+changed: <what differs from the baseline besides the variable under test, or none>
 provenance: <ok | gaps: ...>
 alternative: <the other explanation, and the run that would rule it out>
 artifact: <path>   checked: <what you actually opened>
@@ -55,6 +61,12 @@ note: <one line, only if something is off>
 
 `unsupported` means the number cannot be traced to an artifact. `inconclusive` means it can, but the
 comparison is not valid. Do not soften either into `confirmed`.
+
+`confirmed` needs every line above filled from what you opened: provenance without gaps, a
+comparable baseline, `changed: none`, and every guard `holds`, or `unmeasured` here with the
+linked run that measures it named in `note`. A guard that is `broken` makes the verdict
+`contradicted`, whatever the gain; a gap in provenance, a difference in `changed`, or a guard
+nobody measures makes it `inconclusive`. Say which in `note`.
 
 ## Claims for a shared page
 

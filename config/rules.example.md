@@ -13,7 +13,7 @@ A measurement that violates any of these is not a result. Add what the human nam
 targets; nothing is added by guess.
 
 - something else is running on the same resource
-- the resource's versions differ from the baseline's
+- the resource's versions, clocks or power mode differ from the baseline's
 - an output artifact is missing or the metrics cannot be extracted
 
 ## Act alone

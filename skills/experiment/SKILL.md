@@ -267,9 +267,15 @@ baseline's `spread` decides:
 - gain ≤ spread: `discard`, `inconclusive`; the change is inside the noise.
 - gain ≤ 2 × spread, or the value is the best of several variants or search trials: `pending`.
   Write a confirmation spec, a copy with a new id, `parents:` the original, the picked value
-  fixed and a fresh `$WORK` and seed. Its result settles both runs, and is never confirmed
-  again: `expect` holds with a gain beyond the spread, both `keep`, `supported`; otherwise the
-  original becomes `discard`, `inconclusive`.
+  fixed and a fresh `$WORK` and seed. It runs the baseline and the variant alternately in one
+  run, three times each (A B A B A B), so drift since the baseline was measured (clocks,
+  temperature, a rebuilt dependency) hits both; its `metrics` print the variant's median as the
+  metric and the baseline's as `<name>.control`, and its gain is taken over `<name>.control`.
+  When kiseki ingests each measurement as a record of its own, `kiseki compare <filters> --by
+  <field> --control <baseline value>` prints the delta and whether the two groups separate.
+  Its result settles both runs, and is never confirmed again: `expect` holds with a gain beyond
+  the spread, both `keep`, `supported`; otherwise the original becomes `discard`,
+  `inconclusive`.
 - larger: `keep`, `supported`.
 
 A guard that does not hold makes the run `discard` whatever the gain. A metric without a

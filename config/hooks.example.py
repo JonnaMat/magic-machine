@@ -9,7 +9,8 @@ def list_resource_users(resource: str) -> list[str]:
 
 
 def probe_resource(resource: str) -> dict[str, str]:
-    """Return the versions a baseline and a variant measured on this resource must share."""
+    """Return the versions and settings (clocks, power mode) a baseline and a variant measured
+    on this resource must share."""
     raise NotImplementedError("probe_resource")
 
 
