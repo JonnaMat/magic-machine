@@ -158,7 +158,15 @@ What the runner does, in order:
 
 1. Claims the resource (`mkdir <projects>/.state/resources/<resource>`, atomic), then asks
    `hooks.py` (next to `env.toml`) what else is using it and which versions it runs. A resource
-   is any name `hooks.py` answers for; the runner does not read `[resources]` in `env.toml`.
+   is any name `hooks.py` answers for; of `[resources]` in `env.toml` the runner reads only
+   `kind`, and acts only on `kind = "cpu"`: a CPU-only resource on a host that also has a GPU
+   resource (`ws-cpu` next to `ws`). Its claim is its own, so it runs beside a GPU run there.
+   For it the runner asks the optional `hooks.list_cpu_users` instead of `list_resource_users`
+   (without it, nothing but the claim is checked), records `probe_resource`'s versions or, if
+   that raises `NotImplementedError`, none, does not call `trace_resource`, so the run gets no
+   `resource` check, runs the stages with `CUDA_VISIBLE_DEVICES` empty, and records
+   `resource_kind: cpu` in `params`. Never give a cpu resource a stage that needs the GPU, or a
+   number that other CPU load can change (a CPU latency benchmark).
 2. Creates the run in kiseki: `kiseki start magic-machine <name>` prints its directory
    (`$RUN`), named `<project>_<EXP>_<attempt>_<stamp>`. Copies `run.py`, `hooks.py` and the spec
    into its `runner/` as they were at launch and writes `kiseki.json` there, status `running`.

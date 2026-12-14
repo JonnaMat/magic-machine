@@ -11,6 +11,7 @@ state, which kiseki reads again whenever runs are listed, and run.log its output
 directory and returns at once; the run continues without the caller.
 Exit 3: the resource is claimed or in use. Exit 4: kiseki did not create the run directory.
 The machine-specific steps are the functions of hooks.py next to env.toml.
+A resource whose env.toml entry has `kind = "cpu"` gets no GPU checks: see list_users.
 """
 
 from __future__ import annotations
@@ -42,6 +43,11 @@ from types import ModuleType
 from typing import Any, Callable
 
 import yaml
+
+try:
+    import tomllib  # python >= 3.11; without it every resource is treated as a GPU one
+except ImportError:
+    tomllib = None
 
 ENV = Path(os.environ.get("MM_ENV") or "~/.config/magic-machine/env.toml")
 HOOKS = ENV.expanduser().with_name("hooks.py")
@@ -168,6 +174,42 @@ def load_hooks() -> ModuleType:
     return hooks
 
 
+def read_resource_kind(resource: str) -> str | None:
+    """Return the resource's `kind` in env.toml, or None when env.toml does not declare one."""
+    if tomllib is None:
+        return None
+    try:
+        with ENV.expanduser().open("rb") as stream:
+            declared = tomllib.load(stream).get("resources", {}).get(resource)
+    except (OSError, ValueError):
+        return None
+    kind = declared.get("kind") if isinstance(declared, dict) else None
+    return str(kind) if kind else None
+
+
+def list_users(hooks: ModuleType, resource: str, kind: str | None) -> list[str]:
+    """Return what else is using the resource now, one line each, from hooks.py.
+
+    A `cpu` resource shares its host with a GPU resource, whose check list_resource_users lists
+    GPU work a cpu run does not conflict with. It is asked the optional hooks.list_cpu_users
+    instead; without one, only its own claim keeps a second cpu run off it.
+    """
+    if kind != "cpu":
+        return hooks.list_resource_users(resource)
+    list_cpu_users = getattr(hooks, "list_cpu_users", None)
+    return list_cpu_users(resource) if list_cpu_users else []
+
+
+def probe_versions(hooks: ModuleType, resource: str, kind: str | None) -> dict[str, str]:
+    """Return hooks.probe_resource; for a `cpu` resource it has no case for, say so instead."""
+    try:
+        return hooks.probe_resource(resource)
+    except NotImplementedError as error:
+        if kind != "cpu":
+            raise
+        return {"probe": f"none: {error}"}
+
+
 def check_condition(condition: dict[str, Any], metrics: dict[str, float]) -> bool | None:
     """Return whether the metric meets the condition, or None when it was not measured."""
     if condition["metric"] not in metrics:
@@ -264,6 +306,7 @@ class Run:
     directory: Path
     smoke: bool
     hooks: ModuleType | None = None
+    kind: str | None = None
     foreign: list[str] = dataclasses.field(init=False, default_factory=list)
     tracing: threading.Event = dataclasses.field(init=False, default_factory=threading.Event)
     environment: dict[str, str] = dataclasses.field(init=False)
@@ -282,6 +325,9 @@ class Run:
             ATTEMPT=self.attempt,
             WORK=str(self.project / "work" / self.spec["id"]),
         )
+        if self.kind == "cpu":
+            # No CUDA context: a GPU run on the same host would see it as a foreign user.
+            self.environment["CUDA_VISIBLE_DEVICES"] = ""
         self.record = {
             **json.loads((self.directory / "kiseki.json").read_text()),
             "kind": "experiment",
@@ -293,6 +339,7 @@ class Run:
                 "experiment": self.spec["id"],
                 "attempt": self.attempt,
                 "resource": self.spec["resource"],
+                **({"resource_kind": self.kind} if self.kind == "cpu" else {}),
                 **({"hypothesis": self.spec["hypothesis"]} if self.spec.get("hypothesis") else {}),
             },
             "metrics": {},
@@ -351,9 +398,10 @@ class Run:
     def trace_resource(self) -> None:
         """Sample the optional hooks.trace_resource now and then every poll until tracing stops.
 
-        It runs in its own thread, so a slow or hung hook never holds up the stages.
+        It runs in its own thread, so a slow or hung hook never holds up the stages. A `cpu`
+        resource is not traced: the hook's foreign users are the GPU's, which it does not use.
         """
-        trace = getattr(self.hooks, "trace_resource", None)
+        trace = None if self.kind == "cpu" else getattr(self.hooks, "trace_resource", None)
         while trace is not None and not self.tracing.is_set():
             stage = self.record["params"].get("stage")
             entry: dict[str, Any] = {"at": make_timestamp(), "stage": stage}
@@ -626,6 +674,10 @@ def supervise(run: Run, versions: dict[str, str], claim: Path) -> int:
         os.dup2(log, 1)
         os.dup2(log, 2)
         print(f"runner: {leave_launch_scope()}", flush=True)
+        if run.kind == "cpu":
+            checked = "hooks.list_cpu_users" if hasattr(run.hooks, "list_cpu_users") else "none"
+            print(f"runner: cpu resource, no GPU checks; CUDA_VISIBLE_DEVICES empty; busy check: "
+                  f"{checked}", flush=True)
         for each in (signal.SIGTERM, signal.SIGINT):
             signal.signal(each, functools.partial(stop_runner, run))
         code, reason = run.execute(versions)
@@ -666,6 +718,7 @@ def main() -> int:
     spec_path = args.spec.expanduser().resolve()
     spec = yaml.safe_load(spec_path.read_text())
     resource = spec["resource"]
+    kind = read_resource_kind(resource)
     projects = Path(os.environ.get("MM_PROJECTS") or "~/research").expanduser()
     project = projects / spec.get("project", "")
     if not spec.get("project") or not project.is_dir():
@@ -690,18 +743,20 @@ def main() -> int:
 
     claimed = False
     try:
-        users = hooks.list_resource_users(resource)
+        users = list_users(hooks, resource, kind)
         if users:
             print(f"BUSY: {resource} in use by {'; '.join(users)}")
             return 3
-        versions = hooks.probe_resource(resource)
+        versions = probe_versions(hooks, resource, kind)
         started = subprocess.run(
             ["kiseki", "start", TOOL, name], capture_output=True, text=True, check=False
         )
         if started.returncode:
             print(f"KISEKI: {started.stderr.strip()}")
             return 4
-        run = Run(spec, args.attempt, project, Path(started.stdout.strip()), args.smoke, hooks)
+        run = Run(
+            spec, args.attempt, project, Path(started.stdout.strip()), args.smoke, hooks, kind
+        )
         (run.directory / "runner").mkdir()
         Path(run.environment["WORK"]).mkdir(parents=True, exist_ok=True)
         for source in (Path(__file__), HOOKS, spec_path):

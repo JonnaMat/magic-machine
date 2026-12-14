@@ -89,6 +89,11 @@ unknown resource raises. `scripts/run.py` calls both before every launch and ref
 while one still raises `NotImplementedError`.
 The optional `trace_resource` samples load, clocks, temperatures and foreign users while a stage
 runs; implement it for a shared device, where another user can start during a run.
+When CPU-only analyses (reading data, counting, plotting) run on a host whose GPU is a resource,
+offer a second resource for them with `kind = "cpu"` (`ws-cpu` next to `ws`), so they do not hold
+the GPU's claim. run.py calls neither `list_resource_users` nor `trace_resource` for it; give
+`probe_resource` a case for it, and `list_cpu_users` (optional, in `config/hooks.example.py`) if
+other users' CPU load should keep a run from starting.
 
 Propose the permissions the unattended session needs — the repo's scripts, ssh to the hosts in
 `env.toml`, the tool repos, writes under the projects root — and a deny for edits of `env.toml`
