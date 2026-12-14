@@ -148,8 +148,8 @@ def describe_path(written: str) -> dict[str, Any]:
     return {**entry, "error": "missing"}
 
 
-def describe_runner() -> dict[str, Any]:
-    """Return the machine that launched the run as a provenance entry."""
+def describe_runner(environment: dict[str, str]) -> dict[str, Any]:
+    """Return the machine that launched the run, and the stages' environment, as provenance."""
     gpu = read_output(
         "nvidia-smi", "--query-gpu=name,driver_version,memory.total", "--format=csv,noheader"
     )
@@ -161,7 +161,7 @@ def describe_runner() -> dict[str, Any]:
         "python": platform.python_version(),
         "cwd": os.getcwd(),
         **({"gpu": "; ".join(gpu.splitlines())} if gpu else {}),
-        **{key: os.environ[key] for key in ENV_KEYS if key in os.environ},
+        **{key: environment[key] for key in ENV_KEYS if key in environment},
     }
 
 
@@ -177,12 +177,16 @@ def load_hooks() -> ModuleType:
 def read_resource_kind(resource: str) -> str | None:
     """Return the resource's `kind` in env.toml, or None when env.toml does not declare one."""
     if tomllib is None:
+        if ENV.expanduser().is_file():
+            print("run.py: no tomllib (python < 3.11): resource kinds in env.toml are ignored",
+                  file=sys.stderr)
         return None
     try:
         with ENV.expanduser().open("rb") as stream:
-            declared = tomllib.load(stream).get("resources", {}).get(resource)
+            resources = tomllib.load(stream).get("resources")
     except (OSError, ValueError):
         return None
+    declared = resources.get(resource) if isinstance(resources, dict) else None
     kind = declared.get("kind") if isinstance(declared, dict) else None
     return str(kind) if kind else None
 
@@ -546,7 +550,7 @@ class Run:
             host={"name": self.spec["resource"], **versions},
             provenance=[
                 *(describe_path(path) for path in paths),
-                describe_runner(),
+                describe_runner(self.environment),
                 *({"role": role, "command": command} for role, command in commands),
             ],
         )

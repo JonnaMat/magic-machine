@@ -167,6 +167,15 @@ class Launch(unittest.TestCase):
         self.assertIsNone(run.read_resource_kind("undeclared"))
         with mock.patch.object(run, "ENV", self.root / "missing.toml"):
             self.assertIsNone(run.read_resource_kind("ws-cpu"))
+        for text in ("resources = []\n", "[resources]\nws-cpu = 1\n", "not toml ["):
+            run.ENV.write_text(text)
+            self.assertIsNone(run.read_resource_kind("ws-cpu"))
+
+    def test_resource_kind_without_tomllib(self) -> None:
+        errors = io.StringIO()
+        with mock.patch.object(run, "tomllib", None), contextlib.redirect_stderr(errors):
+            self.assertIsNone(run.read_resource_kind("ws-cpu"))
+        self.assertIn("resource kinds in env.toml are ignored", errors.getvalue())
 
 
 class Probe(unittest.TestCase):
@@ -216,6 +225,7 @@ class Tracing(unittest.TestCase):
         self.assertFalse((cpu.directory / "resource_trace.jsonl").exists())
         self.assertEqual(cpu.environment["CUDA_VISIBLE_DEVICES"], "")
         self.assertEqual(cpu.record["params"]["resource_kind"], "cpu")
+        self.assertEqual(run.describe_runner(cpu.environment)["CUDA_VISIBLE_DEVICES"], "")
 
     def test_gpu_run(self) -> None:
         for kind in ("gpu", None):
@@ -226,6 +236,9 @@ class Tracing(unittest.TestCase):
             self.assertTrue((gpu.directory / "resource_trace.jsonl").is_file())
             self.assertNotIn("resource_kind", gpu.record["params"])
             self.assertEqual(gpu.environment.get("CUDA_VISIBLE_DEVICES"),
+                             os.environ.get("CUDA_VISIBLE_DEVICES"))
+            runner = run.describe_runner(gpu.environment)
+            self.assertEqual(runner.get("CUDA_VISIBLE_DEVICES"),
                              os.environ.get("CUDA_VISIBLE_DEVICES"))
 
 
