@@ -48,6 +48,11 @@ Read skills/setup/SKILL.md and set this machine up.
 
 Setup writes `env.toml`, `hooks.py`, and `rules.md` under `~/.config/magic-machine/` / `~/research/` and validates the installation with a smoke test.
 
+A resource is anything one run at a time may claim: a GPU host, a device, a Slurm partition.
+For CPU-only analyses on a host whose GPU is a resource, declare a second resource with
+`kind = "cpu"` (see `config/env.example.toml`), so they run beside the GPU work instead of
+holding its claim; the GPU busy check and trace are skipped for it.
+
 ### 🧪 First project
 
 ```bash

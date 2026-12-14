@@ -84,11 +84,19 @@ first`, `Never`) stay as the example has them, `<you>` replaced by the GitHub ow
 gives when you ask (without one, drop the lines that name `<you>`), until the human changes them.
 
 On a first run, copy `config/hooks.example.py` next to it as `hooks.py` and implement its two
-functions from the commands that answered in step 1, one case per resource in `env.toml`; an
-unknown resource raises. `scripts/run.py` calls both before every launch and refuses to start
-while one still raises `NotImplementedError`.
+functions from the commands that answered in step 1, one case per resource in `env.toml` (for a
+`kind = "cpu"` resource only `probe_resource`, below); an unknown resource raises.
+`scripts/run.py` calls both before every launch and refuses to start while one still raises
+`NotImplementedError` (a cpu resource: below).
 The optional `trace_resource` samples load, clocks, temperatures and foreign users while a stage
 runs; implement it for a shared device, where another user can start during a run.
+When CPU-only analyses (reading data, counting, plotting) run on a host whose GPU is a resource,
+offer a second resource for them with `kind = "cpu"` (`ws-cpu` next to `ws`), so they do not hold
+the GPU's claim. run.py calls neither `list_resource_users` nor `trace_resource` for it; give
+`probe_resource` a case for it, and `list_cpu_users` (optional, in `config/hooks.example.py`) if
+other users' CPU load should keep a run from starting. The GPU resource's `list_resource_users`
+and `trace_resource` must then count only GPU users (processes on the GPU), or every cpu run
+blocks and invalidates the GPU runs beside it.
 
 Propose the permissions the unattended session needs — the repo's scripts, ssh to the hosts in
 `env.toml`, the tool repos, writes under the projects root — and a deny for edits of `env.toml`
@@ -105,8 +113,16 @@ for h in <every ssh host>; do
 done
 cd ~/.config/magic-machine && python3 - <<'PY'      # both hooks, every resource
 import yaml, hooks                                          # run.py needs PyYAML
-for resource in [<every resource>]:
-    print(resource, hooks.list_resource_users(resource), hooks.probe_resource(resource))
+for resource, kind in [<(name, kind) of every resource>]:
+    if kind == "cpu":                                       # no GPU check, probe optional
+        users = getattr(hooks, "list_cpu_users", lambda r: [])(resource)
+        try:
+            versions = hooks.probe_resource(resource)
+        except NotImplementedError:
+            versions = "no probe"
+    else:
+        users, versions = hooks.list_resource_users(resource), hooks.probe_resource(resource)
+    print(resource, users, versions)
 PY
 kiseki ls --limit 1
 touch ~/research/.write-test && rm ~/research/.write-test
