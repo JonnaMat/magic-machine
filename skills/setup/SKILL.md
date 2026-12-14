@@ -87,7 +87,7 @@ On a first run, copy `config/hooks.example.py` next to it as `hooks.py` and impl
 functions from the commands that answered in step 1, one case per resource in `env.toml` (for a
 `kind = "cpu"` resource only `probe_resource`, below); an unknown resource raises.
 `scripts/run.py` calls both before every launch and refuses to start while one still raises
-`NotImplementedError`.
+`NotImplementedError` (a cpu resource: below).
 The optional `trace_resource` samples load, clocks, temperatures and foreign users while a stage
 runs; implement it for a shared device, where another user can start during a run.
 When CPU-only analyses (reading data, counting, plotting) run on a host whose GPU is a resource,
@@ -113,8 +113,16 @@ for h in <every ssh host>; do
 done
 cd ~/.config/magic-machine && python3 - <<'PY'      # both hooks, every resource
 import yaml, hooks                                          # run.py needs PyYAML
-for resource in [<every resource>]:                         # kind = "cpu": list_cpu_users
-    print(resource, hooks.list_resource_users(resource), hooks.probe_resource(resource))
+for resource, kind in [<(name, kind) of every resource>]:
+    if kind == "cpu":                                       # no GPU check, probe optional
+        users = getattr(hooks, "list_cpu_users", lambda r: [])(resource)
+        try:
+            versions = hooks.probe_resource(resource)
+        except NotImplementedError:
+            versions = "no probe"
+    else:
+        users, versions = hooks.list_resource_users(resource), hooks.probe_resource(resource)
+    print(resource, users, versions)
 PY
 kiseki ls --limit 1
 touch ~/research/.write-test && rm ~/research/.write-test

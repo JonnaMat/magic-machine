@@ -167,8 +167,8 @@ What the runner does, in order:
    `resource` check, runs the stages with `CUDA_VISIBLE_DEVICES` empty, and records
    `resource_kind: cpu` in `params` (the kind needs Python 3.11 or later for `tomllib`). ssh does
    not pass `CUDA_VISIBLE_DEVICES` on: a stage on an ssh host sets it itself,
-   `ssh ws 'CUDA_VISIBLE_DEVICES= <command>'`. Never give a cpu resource a stage that needs the
-   GPU, or a number that other CPU load can change (a CPU latency benchmark).
+   `ssh ws 'export CUDA_VISIBLE_DEVICES=; <commands>'`. Never give a cpu resource a stage that
+   needs the GPU, or a number that other CPU load can change (a CPU latency benchmark).
 2. Creates the run in kiseki: `kiseki start magic-machine <name>` prints its directory
    (`$RUN`), named `<project>_<EXP>_<attempt>_<stamp>`. Copies `run.py`, `hooks.py` and the spec
    into its `runner/` as they were at launch and writes `kiseki.json` there, status `running`.
