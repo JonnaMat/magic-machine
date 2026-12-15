@@ -152,18 +152,17 @@ there is no evidence table to keep; filtering kiseki on the params `project` and
 lists the hypothesis, its specs and its runs (ids restart per project).
 
 Params in `kiseki.json` also record where a hypothesis's change went. When a supported
-hypothesis's change is pushed as a branch, add `branch` (its URL), `branch_repo`, `branch_name`
-and `branch_head` (the full sha pushed). When it, or a colleague's change with a similar idea, is
-merged upstream (whatever the hypothesis's verdict), set `verdict` to `upstream`, keep the
-verdict it had in the param `verdict_before_upstream` (e.g. `supported`, `open` or `abandoned`)
-and add the merged pull request to the Status line. Also add the params `upstream` (`merged-own`
-for the human's pull request, `merged-similar` for a colleague's), `upstream_pr` (the merged pull
-request's URL), `upstream_commit` (its short sha upstream), `upstream_merged` (YYYY-MM-DD) and,
-if only part of it landed or something else is worth saying, `upstream_note` (e.g.
-`partial: only X merged`). Filtering kiseki on `kind=hypothesis` and `param.verdict=upstream`
-lists the merged hypotheses. A hypothesis whose pull request is still open keeps its verdict:
-name the open pull request on its Status line, check it again when you wake up, and make all of
-these changes once it merges.
+hypothesis's change is pushed as a branch, add `branch` (its URL). When it, or a colleague's
+change with a similar idea, is merged upstream (whatever the hypothesis's verdict), set `verdict`
+to `upstream`, keep the verdict it had in the param `verdict_before_upstream` (e.g. `supported`,
+`open` or `abandoned`) and add the merged pull request to the Status line. Also add `upstream_pr`
+(the merged pull request URL), `upstream` (`merged-own` for this project's pull request,
+`merged-similar` for a colleague's similar pull request), and, if only part of it landed or
+something else is worth saying, `upstream_note`. Kiseki derives commit/date/branch details from
+the URL; magic-machine does not set them. Filtering kiseki on `kind=hypothesis` and
+`param.verdict=upstream` lists merged hypotheses. A hypothesis whose pull request is still open
+keeps its verdict: name the open pull request on its Status line, check it again when you wake up,
+and make all of these changes once it merges.
 
 ## The loop
 
